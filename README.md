@@ -346,8 +346,8 @@ EXPO_PUBLIC_DEBUG_MODE=false
 
 ## 👥 Equipo
 
-- **Desarrollo:** Tu Nombre
-- **Diseño:** Tu Nombre
+- **Desarrollo:** Osmar Andres Vera Añez
+- **Diseño:** Osmar Andres Vera Añez
 - **IA/ML:** OpenAI GPT / Google Gemini
 
 ---
