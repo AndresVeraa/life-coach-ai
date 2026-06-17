@@ -22,6 +22,7 @@ import { useTasksStore, PRIORITY_CONFIG as TASK_PRIORITY, CATEGORY_CONFIG, timeT
 import { useHealthStore } from '../features/health/health.store';
 import { useClasesParaTimeline, ClaseTimeline, useUniversityStats, useProximaClase, ClaseHoy } from '../features/agenda/hooks/useClasesHoy';
 import { useUniversityStore, useDaysUntilNextEvaluation } from '../features/agenda/university.store';
+import { colors } from '@/theme/tokens';
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -1270,7 +1271,7 @@ export default function Home() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.bg.base,
   },
   header: {
     backgroundColor: '#4F46E5',

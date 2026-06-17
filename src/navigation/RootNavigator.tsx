@@ -6,6 +6,7 @@ import AppNavigator from './AppNavigator';
 import { LoginScreen } from '@/features/auth/screens/LoginScreen';
 import { SignupScreen } from '@/features/auth/screens/SignupScreen';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { ThemeProvider, useTheme } from '@/theme/ThemeContext';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -15,11 +16,13 @@ type AuthStackParamList = {
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 
 const SplashScreen = () => {
+  const { colors } = useTheme();
+
   return (
-    <View style={styles.splashContainer}>
+    <View style={[styles.splashContainer, { backgroundColor: colors.bg.base }]}>
       <Text style={styles.splashIcon}>🤖</Text>
-      <Text style={styles.splashTitle}>Life Coach AI</Text>
-      <ActivityIndicator size="small" color="#7C6FCD" style={styles.splashLoader} />
+      <Text style={[styles.splashTitle, { color: colors.text.primary }]}>Life Coach AI</Text>
+      <ActivityIndicator size="small" color={colors.brand.primary} style={styles.splashLoader} />
     </View>
   );
 };
@@ -49,6 +52,14 @@ const AuthNavigator = () => {
 };
 
 export const RootNavigator = () => {
+  return (
+    <ThemeProvider>
+      <RootNavigatorContent />
+    </ThemeProvider>
+  );
+};
+
+const RootNavigatorContent = () => {
   const initialize = useAuthStore((state) => state.initialize);
   const isLoading = useAuthStore((state) => state.isLoading);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -56,6 +67,19 @@ export const RootNavigator = () => {
   useEffect(() => {
     initialize();
   }, [initialize]);
+
+  // Válvula de seguridad: si después de 10s seguimos en loading, forzar avance
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = setTimeout(() => {
+      const currentState = useAuthStore.getState();
+      if (currentState.isLoading) {
+        console.warn('[RootNavigator] Safety timeout — forzando avance desde splash');
+        useAuthStore.setState({ isLoading: false, isAuthenticated: false });
+      }
+    }, 10000);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   if (isLoading) {
     return <SplashScreen />;

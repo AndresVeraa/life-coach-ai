@@ -16,6 +16,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTheme } from '@/theme/ThemeContext';
 
 import { useClasesHoy, useClasesDia, useUniversityStats, useProximaClase } from '../hooks/useClasesHoy';
 import { useUniversityStore } from '../university.store';
@@ -35,6 +36,7 @@ type NavigationProp = NativeStackNavigationProp<any>;
 // ============================================
 
 export const AgendaClasesSection: React.FC = () => {
+  const { colors } = useTheme();
   const navigation = useNavigation<NavigationProp>();
   const [expandedWeek, setExpandedWeek] = useState(false);
   
@@ -85,7 +87,7 @@ export const AgendaClasesSection: React.FC = () => {
       <View style={styles.header}>
         <TouchableOpacity onPress={goToUniversity} style={styles.headerLeft}>
           <Text style={styles.headerIcon}>🎓</Text>
-          <Text style={styles.headerTitle}>Clases de hoy</Text>
+          <Text style={[styles.headerTitle, { color: colors.textPrimary }]}>Clases de hoy</Text>
           {stats.examAlertLevel !== 'ok' && (
             <View style={[
               styles.alertBadge,

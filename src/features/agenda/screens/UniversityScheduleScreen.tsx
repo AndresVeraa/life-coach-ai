@@ -21,6 +21,7 @@ import { SubjectsView } from '../components/SubjectsView';
 import { AddSubjectModal } from '../components/AddSubjectModal';
 import { UNIVERSIDAD_THEME } from '../constants/theme';
 import type { Subject } from '@/types/university.types';
+import { useTheme } from '@/theme/ThemeContext';
 
 const T = UNIVERSIDAD_THEME;
 
@@ -33,6 +34,7 @@ const TABS: { id: TabType; label: string; icon: string }[] = [
 ];
 
 export const UniversityScheduleScreen = () => {
+  const { colors } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('semana');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
@@ -144,17 +146,20 @@ export const UniversityScheduleScreen = () => {
   };
 
   return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={T.colors.background} />
+    <View style={[styles.container, { backgroundColor: colors.bg.base }]}>
+      <StatusBar
+        barStyle={colors.bg.base === '#f5f5f7' ? 'dark-content' : 'light-content'}
+        backgroundColor={colors.bg.base}
+      />
       
       {/* Header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { backgroundColor: colors.bg.surface1, borderBottomColor: colors.border.subtle }]}>
         <View style={styles.headerTop}>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerEmoji}>🎓</Text>
             <View>
-              <Text style={styles.headerTitle}>Universidad</Text>
-              <Text style={styles.headerSubtitle}>Semestre 2026-1</Text>
+              <Text style={[styles.headerTitle, { color: colors.brand.primary }]}>Universidad</Text>
+              <Text style={[styles.headerSubtitle, { color: colors.text.secondary }]}>Semestre 2026-1</Text>
             </View>
           </View>
           
@@ -166,14 +171,9 @@ export const UniversityScheduleScreen = () => {
             }}
             activeOpacity={0.8}
           >
-            <LinearGradient
-              colors={[T.colors.primary, T.colors.secondary]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={styles.addButton}
-            >
+            <View style={[styles.addButton, { backgroundColor: colors.brand.primary }]}>
               <Text style={styles.addButtonIcon}>+</Text>
-            </LinearGradient>
+            </View>
           </TouchableOpacity>
         </View>
 
@@ -183,19 +183,19 @@ export const UniversityScheduleScreen = () => {
         {/* Stats Row */}
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: T.colors.primary }]}>
+            <Text style={[styles.statNumber, { color: colors.brand.primary }]}>
               {stats.subjectsCount}
             </Text>
             <Text style={styles.statLabel}>Materias</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: T.colors.secondary }]}>
+            <Text style={[styles.statNumber, { color: colors.brand.health }]}>
               {stats.hoursCompleted}/{stats.hoursNeeded}
             </Text>
             <Text style={styles.statLabel}>Horas/Semana</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: T.colors.success }]}>
+            <Text style={[styles.statNumber, { color: colors.brand.warning }]}>
               {stats.completionRate}%
             </Text>
             <Text style={styles.statLabel}>Completado</Text>

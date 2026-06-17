@@ -13,11 +13,13 @@ import {
 import { useUniversityStore, useTodaySchedule, useDaysUntilNextEvaluation } from '../university.store';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useTheme } from '@/theme/ThemeContext';
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
 export const UniversityWidget = () => {
   const navigation = useNavigation<NavigationProp>();
+  const { colors } = useTheme();
   
   const subjects = useUniversityStore(state => state.subjects);
   const isInitialized = useUniversityStore(state => state.isInitialized);
@@ -41,11 +43,11 @@ export const UniversityWidget = () => {
   // Si no hay materias, mostrar CTA para agregar
   if (subjects.length === 0) {
     return (
-      <TouchableOpacity onPress={handlePress} style={styles.emptyContainer}>
+      <TouchableOpacity onPress={handlePress} style={[styles.emptyContainer, { backgroundColor: colors.bg.surface1, borderColor: colors.border.subtle }]}>
         <View style={styles.emptyContent}>
           <Text style={styles.emptyIcon}>🎓</Text>
           <View style={styles.emptyTextContainer}>
-            <Text style={styles.emptyTitle}>Universidad</Text>
+            <Text style={[styles.emptyTitle, { color: colors.brand.primary }]}>Universidad</Text>
             <Text style={styles.emptySubtitle}>
               Toca para agregar tus materias y organizar tu semestre
             </Text>
@@ -82,19 +84,19 @@ export const UniversityWidget = () => {
   };
 
   return (
-    <TouchableOpacity onPress={handlePress} style={styles.container}>
+    <TouchableOpacity onPress={handlePress} style={[styles.container, { backgroundColor: colors.bg.surface1, borderColor: colors.border.subtle }]}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.headerIcon}>🎓</Text>
-        <Text style={styles.headerTitle}>Universidad</Text>
+        <Text style={[styles.headerTitle, { color: colors.brand.primary }]}>Universidad</Text>
         {daysUntilNextEval > 0 && daysUntilNextEval <= 14 && (
           <View style={[
             styles.evalBadge,
-            { backgroundColor: daysUntilNextEval <= 7 ? '#FEE2E2' : '#FEF3C7' }
+            { backgroundColor: daysUntilNextEval <= 7 ? colors.brand.warningSoft : colors.brand.primarySoft }
           ]}>
             <Text style={[
               styles.evalText,
-              { color: daysUntilNextEval <= 7 ? '#DC2626' : '#CA8A04' }
+              { color: daysUntilNextEval <= 7 ? colors.brand.warning : colors.brand.primary }
             ]}>
               ⚠️ {daysUntilNextEval}d para exámenes
             </Text>
@@ -105,7 +107,7 @@ export const UniversityWidget = () => {
 
       {/* Estado actual */}
       {currentBlock ? (
-        <View style={[styles.currentBlock, { borderLeftColor: getSubjectColor(currentBlock.subjectId) }]}>
+        <View style={[styles.currentBlock, { borderLeftColor: getSubjectColor(currentBlock.subjectId), backgroundColor: colors.bg.surface2 }]}>
           <View style={styles.currentIndicator}>
             <View style={styles.liveDot} />
             <Text style={styles.currentLabel}>AHORA</Text>
@@ -118,7 +120,7 @@ export const UniversityWidget = () => {
           </Text>
         </View>
       ) : nextBlock ? (
-        <View style={[styles.nextBlock, { borderLeftColor: getSubjectColor(nextBlock.subjectId) }]}>
+        <View style={[styles.nextBlock, { borderLeftColor: getSubjectColor(nextBlock.subjectId), backgroundColor: colors.bg.surface2 }]}>
           <Text style={styles.nextLabel}>SIGUIENTE</Text>
           <Text style={styles.nextTitle}>
             {nextBlock.type === 'clase' ? '📚' : '📖'} {getSubjectName(nextBlock.subjectId)}

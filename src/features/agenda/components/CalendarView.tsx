@@ -14,6 +14,7 @@ import {
 import { useUniversityStore } from '../university.store';
 import { AcademicEvent, ACADEMIC_CALENDAR_2026_1 } from '@/types/university.types';
 import { UNIVERSIDAD_THEME } from '../constants/theme';
+import { useTheme } from '@/theme/ThemeContext';
 
 const T = UNIVERSIDAD_THEME;
 
@@ -24,6 +25,7 @@ const MONTHS = [
 const DAYS_HEADER = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 export const CalendarView = () => {
+  const { colors } = useTheme();
   const [currentMonth, setCurrentMonth] = useState(3); // Marzo (inicio semestre)
   const [currentYear, setCurrentYear] = useState(2026);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -224,7 +226,7 @@ export const CalendarView = () => {
   };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={[styles.container, { backgroundColor: colors.bg.base }]}>
       {/* Header de navegación */}
       <View style={styles.navHeader}>
         <TouchableOpacity onPress={() => navigateMonth('prev')} style={styles.navButton}>

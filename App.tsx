@@ -11,6 +11,50 @@ import {
 import { registerBackgroundSync } from './src/services/background/backgroundSync';
 import { syncManager } from './src/services/sync/syncManager';
 
+interface StartupErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string | null;
+}
+
+class StartupErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  StartupErrorBoundaryState
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = {
+      hasError: false,
+      errorMessage: null,
+    };
+  }
+
+  static getDerivedStateFromError(error: Error): StartupErrorBoundaryState {
+    return {
+      hasError: true,
+      errorMessage: error?.message || 'Error inesperado al iniciar la app',
+    };
+  }
+
+  componentDidCatch(error: Error): void {
+    console.error('[StartupErrorBoundary] Crash capturado:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorIcon}>⚠️</Text>
+          <Text style={styles.errorTitle}>La app encontró un error</Text>
+          <Text style={styles.errorMessage}>{this.state.errorMessage}</Text>
+          <Text style={styles.errorHelp}>Reabre la app. Si persiste, reinstala esta build.</Text>
+        </View>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
 export default function App() {
   const [configStatus, setConfigStatus] = useState<{
     checking: boolean;
@@ -196,7 +240,9 @@ export default function App() {
   // Renderizar app normal si config es válida
   return (
     <SafeAreaProvider>
-      <RootNavigator />
+      <StartupErrorBoundary>
+        <RootNavigator />
+      </StartupErrorBoundary>
     </SafeAreaProvider>
   );
 }

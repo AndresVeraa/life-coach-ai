@@ -11,7 +11,9 @@ import {
   StatusBar,
   useWindowDimensions,
 } from 'react-native';
+import MarkdownMessage from '@/components/ui/MarkdownMessage';
 import { useCoachStore, ActionResult } from '@/features/coach/coach.store';
+import { colors } from '@/theme/tokens';
 
 // ── Responsive scaler ──
 const rs = (base: number, w: number) => {
@@ -109,29 +111,10 @@ export default function Coach() {
             <Text style={{ fontSize: rs(13, width) }}>🤖</Text>
           </View>
         )}
-        <View style={{ maxWidth: '78%', flexShrink: 1 }}>
-          <View
-            style={{
-              backgroundColor: isUser ? '#4F46E5' : '#f3f4f6',
-              borderRadius: rs(16, width),
-              borderTopRightRadius: isUser ? rs(4, width) : rs(16, width),
-              borderTopLeftRadius: isUser ? rs(16, width) : rs(4, width),
-              paddingHorizontal: rs(14, width),
-              paddingVertical: rs(10, width),
-            }}
-          >
-            <Text
-              style={{
-                color: isUser ? '#ffffff' : '#1f2937',
-                fontSize: rs(13, width),
-                lineHeight: rs(19, width),
-              }}
-            >
-              {item.text}
-            </Text>
-          </View>
 
-          {/* Action badges */}
+        <View style={{ maxWidth: '78%', flexShrink: 1 }}>
+          <MarkdownMessage text={item.text} role={isUser ? 'user' : 'assistant'} />
+
           {item.actions &&
             item.actions.map((action: ActionResult, idx: number) => (
               <ActionBadge key={idx} action={action} />
@@ -223,7 +206,7 @@ export default function Coach() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: '#ffffff' }}
+      style={{ flex: 1, backgroundColor: colors.bg.base }}
       behavior="padding"
       keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
     >

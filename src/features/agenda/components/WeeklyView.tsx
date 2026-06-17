@@ -18,6 +18,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useUniversityStore, useCurrentWeekSummary } from '../university.store';
 import { StudyBlock, DayOfWeek, DAYS_OF_WEEK } from '@/types/university.types';
 import { UNIVERSIDAD_THEME } from '../constants/theme';
+import { useTheme } from '@/theme/ThemeContext';
 
 const T = UNIVERSIDAD_THEME;
 const HOURS = Array.from({ length: 16 }, (_, i) => i + 7); // 7:00 - 22:00
@@ -34,6 +35,7 @@ const DAY_LABELS: Record<DayOfWeek, string> = {
 };
 
 export const WeeklyView = () => {
+  const { colors } = useTheme();
   const scrollRef = useRef<ScrollView>(null);
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [selectedBlock, setSelectedBlock] = useState<StudyBlock | null>(null);
@@ -222,7 +224,7 @@ export const WeeklyView = () => {
       {subjects.length > 0 && (
         <TouchableOpacity onPress={handleGeneratePlan} activeOpacity={0.8}>
           <LinearGradient
-            colors={[T.colors.primary, T.colors.secondary]}
+            colors={[colors.brand.primary, colors.brand.health]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.aiButton}
@@ -307,7 +309,7 @@ export const WeeklyView = () => {
               return (
                 <>
                   <View style={styles.modalHeader}>
-                    <View style={[styles.modalColorBar, { backgroundColor: subject?.color || T.colors.primary }]} />
+                    <View style={[styles.modalColorBar, { backgroundColor: subject?.color || colors.brand.primary }]} />
                     <View style={styles.modalHeaderInfo}>
                       <Text style={styles.modalTitle}>{subject?.code || 'Estudio'}</Text>
                       <Text style={styles.modalSubtitle}>{subject?.name}</Text>

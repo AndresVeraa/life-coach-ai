@@ -9,13 +9,13 @@ export const isEASBuild = (): boolean => {
   if (process.env.EAS_BUILD === 'true') {
     return true;
   }
-  
-  // También verificar en runtime
+
+  // En runtime, solo considerar builds instaladas de tienda/dev-client.
+  // No usar extra.eas.projectId porque app.config.ts puede llevar fallback
+  // y eso haría que Expo Go parezca un EAS build aunque no lo sea.
   return (
     Constants.executionEnvironment === 'storeClient' ||
-    Constants.appOwnership === 'standalone' ||
-    (Constants.expoConfig?.extra?.eas?.projectId !== undefined && 
-     Constants.expoConfig?.extra?.eas?.projectId !== '')
+    Constants.appOwnership === 'standalone'
   );
 };
 
@@ -31,6 +31,10 @@ interface AppExtra {
   eas?: {
     projectId?: string;
   };
+}
+
+interface ManifestWithExtra {
+  extra?: AppExtra;
 }
 
 interface EnvConfig {
@@ -91,7 +95,51 @@ interface FullConfig {
  * Obtener variables de entorno desde expo-constants
  */
 const getExtraConfig = (): AppExtra => {
-  return (Constants.expoConfig?.extra as AppExtra) || {};
+  const expoExtra = (Constants.expoConfig?.extra as AppExtra) || {};
+
+  const manifest2Extra =
+    ((Constants as unknown as { manifest2?: { extra?: AppExtra } }).manifest2?.extra as AppExtra) ||
+    {};
+
+  const manifestExtra =
+    ((Constants as unknown as { manifest?: ManifestWithExtra }).manifest?.extra as AppExtra) ||
+    {};
+
+  return {
+    ...manifestExtra,
+    ...manifest2Extra,
+    ...expoExtra,
+    // Fallback final para desarrollo/bundles donde extra no esté disponible
+    supabaseUrl:
+      expoExtra.supabaseUrl ||
+      manifest2Extra.supabaseUrl ||
+      manifestExtra.supabaseUrl ||
+      process.env.EXPO_PUBLIC_SUPABASE_URL,
+    supabaseAnonKey:
+      expoExtra.supabaseAnonKey ||
+      manifest2Extra.supabaseAnonKey ||
+      manifestExtra.supabaseAnonKey ||
+      process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+    openaiApiKey:
+      expoExtra.openaiApiKey ||
+      manifest2Extra.openaiApiKey ||
+      manifestExtra.openaiApiKey ||
+      process.env.EXPO_PUBLIC_OPENAI_API_KEY,
+    geminiApiKey:
+      expoExtra.geminiApiKey ||
+      manifest2Extra.geminiApiKey ||
+      manifestExtra.geminiApiKey ||
+      process.env.EXPO_PUBLIC_GEMINI_API_KEY,
+    debugMode:
+      expoExtra.debugMode ??
+      manifest2Extra.debugMode ??
+      manifestExtra.debugMode ??
+      (process.env.EXPO_PUBLIC_DEBUG_MODE === 'true'),
+    eas:
+      expoExtra.eas ||
+      manifest2Extra.eas ||
+      manifestExtra.eas,
+  };
 };
 
 /**

@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useTheme } from '@/theme/ThemeContext';
+import { useResponsive } from '@/hooks/useResponsive';
 
 interface LoginScreenProps {
   onNavigateToSignup?: () => void;
@@ -20,6 +22,8 @@ interface LoginScreenProps {
 
 export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
   const { login, isLoading, error, clearError } = useAuth();
+  const { colors, shadows, rs, radius, spacing, typography } = useTheme();
+  const { width } = useResponsive();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -77,58 +81,132 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
   const errorMessage = error || validationError;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.bg.base }]}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.flex}
       >
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            {
+              paddingHorizontal: width > 480 ? rs(48) : spacing.xl,
+              paddingVertical: rs(28),
+            },
+          ]}
         >
+          {/* Header */}
           <View style={styles.header}>
-            <View style={styles.logoBubble}>
-              <Text style={styles.logo}>🤖</Text>
+            <View
+              style={[
+                styles.logoBubble,
+                {
+                  backgroundColor: colors.bg.surface2,
+                  borderColor: colors.border.default,
+                  width: rs(88),
+                  height: rs(88),
+                  borderRadius: rs(999) / 2,
+                },
+              ]}
+            >
+              <Text style={[styles.logo, { fontSize: rs(42) }]}>🤖</Text>
             </View>
-            <Text style={styles.title}>Life Coach AI</Text>
-            <Text style={styles.subtitle}>Inicia sesión para continuar</Text>
+            <Text style={[styles.title, { color: colors.text.primary, ...typography.h1 }]}>
+              Life Coach AI
+            </Text>
+            <Text style={[styles.subtitle, { color: colors.text.secondary }]}>
+              Inicia sesión para continuar
+            </Text>
           </View>
 
-          <View style={styles.formCard}>
+          {/* Form */}
+          <View
+            style={[
+              styles.formCard,
+              {
+                backgroundColor: colors.bg.surface1,
+                borderColor: colors.border.subtle,
+                borderRadius: radius.lg,
+                padding: width > 480 ? rs(24) : spacing.lg,
+              },
+            ]}
+          >
             {errorMessage ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{errorMessage}</Text>
+              <View
+                style={[
+                  styles.errorBox,
+                  {
+                    backgroundColor: colors.danger.soft,
+                    borderColor: colors.danger.DEFAULT,
+                  },
+                ]}
+              >
+                <Text style={[styles.errorText, { color: colors.danger.DEFAULT }]}>
+                  {errorMessage}
+                </Text>
               </View>
             ) : null}
 
+            {/* Email Field */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Email</Text>
+              <Text style={[styles.label, { color: colors.text.primary, ...typography.label }]}>
+                Email
+              </Text>
               <TextInput
-                style={[styles.input, focusedField === 'email' && styles.inputFocused]}
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: colors.bg.surface2,
+                    borderColor: focusedField === 'email' ? colors.brand.primary : colors.border.subtle,
+                    borderRadius: radius.md,
+                    color: colors.text.primary,
+                    fontSize: typography.body.fontSize,
+                  },
+                ]}
                 placeholder="tu@email.com"
-                placeholderTextColor="#6B6B8A"
+                placeholderTextColor={colors.text.tertiary}
                 keyboardType="email-address"
                 autoCapitalize="none"
                 editable={!isLoading}
                 value={email}
                 onChangeText={setEmail}
-                onFocus={() => { setFocusedField('email'); setValidationError(''); }}
+                onFocus={() => {
+                  setFocusedField('email');
+                  setValidationError('');
+                }}
                 onBlur={() => setFocusedField(null)}
               />
             </View>
 
+            {/* Password Field */}
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Contraseña</Text>
+              <Text style={[styles.label, { color: colors.text.primary, ...typography.label }]}>
+                Contraseña
+              </Text>
               <View style={styles.passwordWrap}>
                 <TextInput
-                  style={[styles.input, styles.passwordInput, focusedField === 'password' && styles.inputFocused]}
+                  style={[
+                    styles.input,
+                    styles.passwordInput,
+                    {
+                      backgroundColor: colors.bg.surface2,
+                      borderColor: focusedField === 'password' ? colors.brand.primary : colors.border.subtle,
+                      borderRadius: radius.md,
+                      color: colors.text.primary,
+                      fontSize: typography.body.fontSize,
+                    },
+                  ]}
                   placeholder="••••••••"
-                  placeholderTextColor="#6B6B8A"
+                  placeholderTextColor={colors.text.tertiary}
                   secureTextEntry={!showPassword}
                   editable={!isLoading}
                   value={password}
                   onChangeText={setPassword}
-                  onFocus={() => { setFocusedField('password'); setValidationError(''); }}
+                  onFocus={() => {
+                    setFocusedField('password');
+                    setValidationError('');
+                  }}
                   onBlur={() => setFocusedField(null)}
                 />
                 <TouchableOpacity
@@ -136,11 +214,12 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
                   onPress={() => setShowPassword(!showPassword)}
                   activeOpacity={0.7}
                 >
-                  <Text style={styles.eyeText}>{showPassword ? '🙈' : '👁️'}</Text>
+                  <Text style={{ fontSize: rs(20) }}>{showPassword ? '🙈' : '👁️'}</Text>
                 </TouchableOpacity>
               </View>
             </View>
 
+            {/* Login Button */}
             <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
               <TouchableOpacity
                 onPress={handleLogin}
@@ -150,24 +229,34 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
                 onPressOut={() => animatePress(1)}
               >
                 <LinearGradient
-                  colors={['#7C6FCD', '#4ECDC4']}
+                  colors={[colors.brand.primary, colors.brand.accent]}
                   start={{ x: 0, y: 0.5 }}
                   end={{ x: 1, y: 0.5 }}
-                  style={styles.primaryButton}
+                  style={[styles.primaryButton, { borderRadius: radius.pill }]}
                 >
                   {isLoading ? (
-                    <ActivityIndicator color="#FFFFFF" />
+                    <ActivityIndicator color={colors.text.inverse} />
                   ) : (
-                    <Text style={styles.primaryButtonText}>Iniciar sesión</Text>
+                    <Text
+                      style={[
+                        styles.primaryButtonText,
+                        { color: colors.text.inverse, fontSize: typography.h4.fontSize },
+                      ]}
+                    >
+                      Iniciar sesión
+                    </Text>
                   )}
                 </LinearGradient>
               </TouchableOpacity>
             </Animated.View>
 
+            {/* Footer */}
             <View style={styles.footerRow}>
-              <Text style={styles.secondaryText}>¿No tienes cuenta?</Text>
+              <Text style={[styles.secondaryText, { color: colors.text.secondary }]}>
+                ¿No tienes cuenta?
+              </Text>
               <TouchableOpacity onPress={onNavigateToSignup} activeOpacity={0.7}>
-                <Text style={styles.linkText}>Crear una</Text>
+                <Text style={[styles.linkText, { color: colors.brand.primary }]}>Crear una</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -180,15 +269,12 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#0A0A0F',
   },
   flex: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 28,
   },
   header: {
     alignItems: 'center',
@@ -196,52 +282,33 @@ const styles = StyleSheet.create({
     marginBottom: 26,
   },
   logoBubble: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: '#1A1A2E',
     borderWidth: 1,
-    borderColor: '#7C6FCD40',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 14,
-    shadowColor: '#7C6FCD',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
-    elevation: 12,
   },
   logo: {
     fontSize: 42,
   },
   title: {
-    color: '#F0F0FF',
-    fontSize: 28,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '600',
   },
   subtitle: {
-    color: '#6B6B8A',
     marginTop: 6,
     fontSize: 14,
   },
   formCard: {
-    backgroundColor: '#12121A',
-    borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#FFFFFF15',
-    padding: 16,
   },
   errorBox: {
-    backgroundColor: 'rgba(255,107,107,0.16)',
     borderWidth: 1,
-    borderColor: '#FF6B6B66',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 14,
   },
   errorText: {
-    color: '#FFB4B4',
     fontWeight: '600',
     fontSize: 13,
   },
@@ -249,24 +316,13 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   label: {
-    color: '#F0F0FF',
-    fontSize: 13,
     fontWeight: '600',
     marginBottom: 8,
   },
   input: {
-    backgroundColor: '#12121A',
     borderWidth: 1,
-    borderColor: '#FFFFFF15',
-    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: '#F0F0FF',
-    fontSize: 15,
-  },
-  inputFocused: {
-    borderColor: '#7C6FCD',
-    backgroundColor: '#7C6FCD08',
   },
   passwordWrap: {
     position: 'relative',
@@ -280,19 +336,13 @@ const styles = StyleSheet.create({
     top: 10,
     padding: 4,
   },
-  eyeText: {
-    fontSize: 20,
-  },
   primaryButton: {
-    borderRadius: 24,
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
   },
   primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
     fontWeight: '800',
   },
   footerRow: {
@@ -303,11 +353,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   secondaryText: {
-    color: '#6B6B8A',
     fontSize: 13,
   },
   linkText: {
-    color: '#7C6FCD',
     fontWeight: '700',
     fontSize: 13,
   },

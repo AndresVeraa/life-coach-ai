@@ -1,25 +1,16 @@
 import React, { useCallback, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Animated,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Animated, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '@/features/auth/hooks/useAuth';
+import { useTheme } from '@/theme/ThemeContext';
+import { useResponsive } from '@/hooks/useResponsive';
 
-interface SignupScreenProps {
-  onNavigateToLogin?: () => void;
-}
+interface SignupScreenProps { onNavigateToLogin?: () => void; }
 
 export const SignupScreen = ({ onNavigateToLogin }: SignupScreenProps) => {
   const { signup, isSigningUp, error, clearError } = useAuth();
+  const { colors, rs, radius, spacing, typography } = useTheme();
+  const { width } = useResponsive();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -30,215 +21,89 @@ export const SignupScreen = ({ onNavigateToLogin }: SignupScreenProps) => {
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [focusedField, setFocusedField] = useState<string | null>(null);
-
   const buttonScale = useRef(new Animated.Value(1)).current;
 
-  const animatePress = (toValue: number) => {
-    Animated.spring(buttonScale, {
-      toValue,
-      useNativeDriver: true,
-      speed: 30,
-      bounciness: 6,
-    }).start();
-  };
-
-  const validateEmail = (value: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(value);
-  };
+  const animatePress = (toValue: number) => { Animated.spring(buttonScale, { toValue, useNativeDriver: true, speed: 30, bounciness: 6 }).start(); };
+  const validateEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
   const handleSignup = useCallback(async () => {
-    setValidationError('');
-    clearError();
-
-    if (!name.trim()) {
-      setValidationError('Por favor ingresa tu nombre');
-      return;
-    }
-
-    if (!email.trim()) {
-      setValidationError('Por favor ingresa tu email');
-      return;
-    }
-
-    if (!validateEmail(email)) {
-      setValidationError('Email no válido');
-      return;
-    }
-
-    if (!password) {
-      setValidationError('Por favor crea una contraseña');
-      return;
-    }
-
-    if (password.length < 6) {
-      setValidationError('La contraseña debe tener al menos 6 caracteres');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setValidationError('Las contraseñas no coinciden');
-      return;
-    }
-
-    if (!agreeToTerms) {
-      setValidationError('Debes aceptar los Términos de Servicio');
-      return;
-    }
-
+    setValidationError(''); clearError();
+    if (!name.trim()) { setValidationError('Por favor ingresa tu nombre'); return; }
+    if (!email.trim()) { setValidationError('Por favor ingresa tu email'); return; }
+    if (!validateEmail(email)) { setValidationError('Email no válido'); return; }
+    if (!password) { setValidationError('Por favor crea una contraseña'); return; }
+    if (password.length < 6) { setValidationError('La contraseña debe tener al menos 6 caracteres'); return; }
+    if (password !== confirmPassword) { setValidationError('Las contraseñas no coinciden'); return; }
+    if (!agreeToTerms) { setValidationError('Debes aceptar los Términos de Servicio'); return; }
     const { success, error: signupError } = await signup(email, password, name);
-
-    if (!success) {
-      setValidationError(signupError || 'Error al crear la cuenta');
-    }
+    if (!success) setValidationError(signupError || 'Error al crear la cuenta');
   }, [name, email, password, confirmPassword, agreeToTerms, signup, clearError]);
 
   const errorMessage = error || validationError;
+  const commonInput = (field: string, value: string, onChange: (v: string) => void, opts: any = {}) => (
+    <View style={styles.fieldGroup}>
+      <Text style={[styles.label, { color: colors.text.primary, ...typography.label }]}>{opts.label}</Text>
+      <View style={styles.wrap}>
+        <TextInput
+          style={[styles.input, {
+            backgroundColor: colors.bg.surface2,
+            borderColor: focusedField === field ? colors.brand.primary : colors.border.subtle,
+            borderRadius: radius.md, color: colors.text.primary, fontSize: typography.body.fontSize,
+          }]}
+          placeholder={opts.placeholder} placeholderTextColor={colors.text.tertiary}
+          secureTextEntry={opts.secure || false} keyboardType={opts.keyboard || 'default'}
+          autoCapitalize={opts.autoCapitalize || 'words'} editable={!isSigningUp}
+          value={value} onChangeText={onChange}
+          onFocus={() => { setFocusedField(field); setValidationError(''); }}
+          onBlur={() => setFocusedField(null)}
+        />
+        {opts.hasEye && (
+          <TouchableOpacity style={styles.eye} onPress={() => opts.toggle && opts.toggle()} activeOpacity={0.7}>
+            <Text style={{ fontSize: rs(20) }}>{opts.show ? '🙈' : '👁️'}</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    </View>
+  );
 
   return (
-    <View style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.flex}
-      >
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-        >
+    <View style={[styles.container, { backgroundColor: colors.bg.base }]}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={styles.flex}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[styles.scroll, { paddingHorizontal: width > 480 ? rs(48) : spacing.xl, paddingVertical: rs(28) }]}>
           <View style={styles.header}>
-            <View style={styles.logoBubble}>
-              <Text style={styles.logo}>🤖</Text>
+            <View style={[styles.bubble, { backgroundColor: colors.bg.surface2, borderColor: colors.border.default, width:rs(88), height:rs(88), borderRadius:rs(88)/2 }]}>
+              <Text style={{fontSize:rs(42)}}>🤖</Text>
             </View>
-            <Text style={styles.title}>Crear Cuenta</Text>
-            <Text style={styles.subtitle}>Únete a Life Coach AI</Text>
+            <Text style={[styles.title, { color: colors.text.primary, ...typography.h1 }]}>Crear Cuenta</Text>
+            <Text style={[styles.subtitle, { color: colors.text.secondary }]}>Únete a Life Coach AI</Text>
           </View>
-
-          <View style={styles.formCard}>
-            {errorMessage ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{errorMessage}</Text>
+          <View style={[styles.card, { backgroundColor: colors.bg.surface1, borderColor: colors.border.subtle, borderRadius: radius.lg, padding: width > 480 ? rs(24) : spacing.lg }]}>
+            {errorMessage && (
+              <View style={[styles.errorBox, { backgroundColor: colors.danger.soft, borderColor: colors.danger.DEFAULT }]}>
+                <Text style={[styles.errorText, { color: colors.danger.DEFAULT }]}>{errorMessage}</Text>
               </View>
-            ) : null}
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Nombre</Text>
-              <TextInput
-                style={[styles.input, focusedField === 'name' && styles.inputFocused]}
-                placeholder="Tu nombre"
-                placeholderTextColor="#6B6B8A"
-                autoCapitalize="words"
-                editable={!isSigningUp}
-                value={name}
-                onChangeText={setName}
-                onFocus={() => { setFocusedField('name'); setValidationError(''); }}
-                onBlur={() => setFocusedField(null)}
-              />
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Email</Text>
-              <TextInput
-                style={[styles.input, focusedField === 'email' && styles.inputFocused]}
-                placeholder="tu@email.com"
-                placeholderTextColor="#6B6B8A"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                editable={!isSigningUp}
-                value={email}
-                onChangeText={setEmail}
-                onFocus={() => { setFocusedField('email'); setValidationError(''); }}
-                onBlur={() => setFocusedField(null)}
-              />
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Contraseña</Text>
-              <View style={styles.passwordWrap}>
-                <TextInput
-                  style={[styles.input, styles.passwordInput, focusedField === 'password' && styles.inputFocused]}
-                  placeholder="••••••••"
-                  placeholderTextColor="#6B6B8A"
-                  secureTextEntry={!showPassword}
-                  editable={!isSigningUp}
-                  value={password}
-                  onChangeText={setPassword}
-                  onFocus={() => { setFocusedField('password'); setValidationError(''); }}
-                  onBlur={() => setFocusedField(null)}
-                />
-                <TouchableOpacity
-                  style={styles.eyeButton}
-                  onPress={() => setShowPassword(!showPassword)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.eyeText}>{showPassword ? '🙈' : '👁️'}</Text>
-                </TouchableOpacity>
+            )}
+            {commonInput('name', name, setName, { label: 'Nombre', placeholder: 'Tu nombre' })}
+            {commonInput('email', email, setEmail, { label: 'Email', placeholder: 'tu@email.com', keyboard: 'email-address', autoCapitalize: 'none' })}
+            {commonInput('password', password, setPassword, { label: 'Contraseña', placeholder: '••••••••', secure: !showPassword, hasEye: true, show: showPassword, toggle: () => setShowPassword(p => !p) })}
+            {commonInput('confirm', confirmPassword, setConfirmPassword, { label: 'Confirmar contraseña', placeholder: '••••••••', secure: !showConfirmPassword, hasEye: true, show: showConfirmPassword, toggle: () => setShowConfirmPassword(p => !p) })}
+            <TouchableOpacity style={styles.termsRow} onPress={() => setAgreeToTerms(!agreeToTerms)} activeOpacity={0.8}>
+              <View style={[styles.checkbox, { borderColor: colors.border.default, backgroundColor: colors.bg.surface2 }, agreeToTerms && { backgroundColor: colors.brand.primary, borderColor: colors.brand.primary }]}>
+                {agreeToTerms && <Text style={{ color: colors.text.inverse, fontSize: 13, fontWeight: '800' }}>✓</Text>}
               </View>
-            </View>
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Confirmar contraseña</Text>
-              <View style={styles.passwordWrap}>
-                <TextInput
-                  style={[styles.input, styles.passwordInput, focusedField === 'confirm' && styles.inputFocused]}
-                  placeholder="••••••••"
-                  placeholderTextColor="#6B6B8A"
-                  secureTextEntry={!showConfirmPassword}
-                  editable={!isSigningUp}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  onFocus={() => { setFocusedField('confirm'); setValidationError(''); }}
-                  onBlur={() => setFocusedField(null)}
-                />
-                <TouchableOpacity
-                  style={styles.eyeButton}
-                  onPress={() => setShowConfirmPassword(!showConfirmPassword)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.eyeText}>{showConfirmPassword ? '🙈' : '👁️'}</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            <TouchableOpacity
-              style={styles.termsRow}
-              onPress={() => setAgreeToTerms(!agreeToTerms)}
-              activeOpacity={0.8}
-            >
-              <View style={[styles.checkbox, agreeToTerms && styles.checkboxActive]}>
-                {agreeToTerms && <Text style={styles.checkboxTick}>✓</Text>}
-              </View>
-              <Text style={styles.termsText}>
-                Acepto los Términos de Servicio y Política de Privacidad
-              </Text>
+              <Text style={[styles.termsText, { color: colors.text.secondary }]}>Acepto los Términos de Servicio y Política de Privacidad</Text>
             </TouchableOpacity>
-
             <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-              <TouchableOpacity
-                onPress={handleSignup}
-                disabled={isSigningUp}
-                activeOpacity={0.9}
-                onPressIn={() => animatePress(0.96)}
-                onPressOut={() => animatePress(1)}
-              >
-                <LinearGradient
-                  colors={['#7C6FCD', '#4ECDC4']}
-                  start={{ x: 0, y: 0.5 }}
-                  end={{ x: 1, y: 0.5 }}
-                  style={styles.primaryButton}
-                >
-                  {isSigningUp ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Crear cuenta</Text>
-                  )}
+              <TouchableOpacity onPress={handleSignup} disabled={isSigningUp} activeOpacity={0.9} onPressIn={() => animatePress(0.96)} onPressOut={() => animatePress(1)}>
+                <LinearGradient colors={[colors.brand.primary, colors.brand.accent]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[styles.btn, { borderRadius: radius.pill }]}>
+                  {isSigningUp ? <ActivityIndicator color={colors.text.inverse} /> : <Text style={[styles.btnText, { color: colors.text.inverse, fontSize: typography.h4.fontSize }]}>Crear cuenta</Text>}
                 </LinearGradient>
               </TouchableOpacity>
             </Animated.View>
-
             <View style={styles.footerRow}>
-              <Text style={styles.secondaryText}>¿Ya tienes cuenta?</Text>
+              <Text style={[styles.secondaryText, { color: colors.text.secondary }]}>¿Ya tienes cuenta?</Text>
               <TouchableOpacity onPress={onNavigateToLogin} activeOpacity={0.7}>
-                <Text style={styles.linkText}>Iniciar sesión</Text>
+                <Text style={[styles.linkText, { color: colors.brand.primary }]}>Iniciar sesión</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -249,168 +114,27 @@ export const SignupScreen = ({ onNavigateToLogin }: SignupScreenProps) => {
 };
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0A0A0F',
-  },
-  flex: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingHorizontal: 20,
-    paddingVertical: 28,
-  },
-  header: {
-    alignItems: 'center',
-    marginTop: 20,
-    marginBottom: 24,
-  },
-  logoBubble: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: '#1A1A2E',
-    borderWidth: 1,
-    borderColor: '#7C6FCD40',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 14,
-    shadowColor: '#7C6FCD',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.45,
-    shadowRadius: 18,
-    elevation: 12,
-  },
-  logo: {
-    fontSize: 42,
-  },
-  title: {
-    color: '#F0F0FF',
-    fontSize: 28,
-    fontWeight: '800',
-  },
-  subtitle: {
-    color: '#6B6B8A',
-    marginTop: 6,
-    fontSize: 14,
-  },
-  formCard: {
-    backgroundColor: '#12121A',
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#FFFFFF15',
-    padding: 16,
-  },
-  errorBox: {
-    backgroundColor: 'rgba(255,107,107,0.16)',
-    borderWidth: 1,
-    borderColor: '#FF6B6B66',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 14,
-  },
-  errorText: {
-    color: '#FFB4B4',
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  fieldGroup: {
-    marginBottom: 14,
-  },
-  label: {
-    color: '#F0F0FF',
-    fontSize: 13,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: '#12121A',
-    borderWidth: 1,
-    borderColor: '#FFFFFF15',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: '#F0F0FF',
-    fontSize: 15,
-  },
-  inputFocused: {
-    borderColor: '#7C6FCD',
-    backgroundColor: '#7C6FCD08',
-  },
-  passwordWrap: {
-    position: 'relative',
-  },
-  passwordInput: {
-    paddingRight: 44,
-  },
-  eyeButton: {
-    position: 'absolute',
-    right: 10,
-    top: 10,
-    padding: 4,
-  },
-  eyeText: {
-    fontSize: 20,
-  },
-  termsRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 14,
-    gap: 10,
-  },
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 7,
-    borderWidth: 1,
-    borderColor: '#FFFFFF25',
-    backgroundColor: '#1A1A26',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  checkboxActive: {
-    backgroundColor: '#7C6FCD',
-    borderColor: '#7C6FCD',
-  },
-  checkboxTick: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  termsText: {
-    flex: 1,
-    color: '#6B6B8A',
-    fontSize: 12,
-    lineHeight: 18,
-  },
-  primaryButton: {
-    borderRadius: 24,
-    paddingVertical: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '800',
-  },
-  footerRow: {
-    marginTop: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-  },
-  secondaryText: {
-    color: '#6B6B8A',
-    fontSize: 13,
-  },
-  linkText: {
-    color: '#7C6FCD',
-    fontWeight: '700',
-    fontSize: 13,
-  },
+  container: { flex: 1 },
+  flex: { flex: 1 },
+  scroll: { flexGrow: 1 },
+  header: { alignItems: 'center', marginTop: 20, marginBottom: 24 },
+  bubble: { borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
+  title: { fontSize: 22, fontWeight: '600' },
+  subtitle: { marginTop: 6, fontSize: 14 },
+  card: { borderWidth: 1 },
+  errorBox: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, marginBottom: 14 },
+  errorText: { fontWeight: '600', fontSize: 13 },
+  fieldGroup: { marginBottom: 14 },
+  label: { fontWeight: '600', marginBottom: 8 },
+  wrap: { position: 'relative' },
+  input: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, paddingRight: 44 },
+  eye: { position: 'absolute', right: 10, top: 10, padding: 4 },
+  termsRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14, gap: 10 },
+  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  termsText: { flex: 1, fontSize: 12, lineHeight: 18 },
+  btn: { paddingVertical: 13, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  btnText: { fontWeight: '800' },
+  footerRow: { marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  secondaryText: { fontSize: 13 },
+  linkText: { fontWeight: '700', fontSize: 13 },
 });

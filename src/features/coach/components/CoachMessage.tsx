@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
+import MarkdownMessage from '@/components/ui/MarkdownMessage';
 
 interface CoachMessageProps {
   role: 'user' | 'assistant';
@@ -11,21 +12,7 @@ export const CoachMessage = ({ role, content }: CoachMessageProps) => {
 
   return (
     <View className={`mb-4 ${isUser ? 'items-end' : 'items-start'}`}>
-      <View
-        className={`max-w-xs rounded-2xl px-4 py-3 ${
-          isUser
-            ? 'bg-indigo-600 rounded-br-none'
-            : 'bg-gray-100 rounded-bl-none border border-gray-200'
-        }`}
-      >
-        <Text
-          className={`text-base leading-6 ${
-            isUser ? 'text-white' : 'text-gray-800'
-          }`}
-        >
-          {content}
-        </Text>
-      </View>
+      <MarkdownMessage text={content} role={isUser ? 'user' : 'assistant'} />
 
       {/* Timestamp (opcional, muy pequeño) */}
       <Text

@@ -165,6 +165,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           'Permite usar Face ID para acceder de forma segura a tu cuenta.',
       },
     ],
+
+    // React Native DateTime Picker
+    '@react-native-community/datetimepicker',
   ],
   
   // ============================================

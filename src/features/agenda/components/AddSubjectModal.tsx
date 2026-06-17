@@ -29,6 +29,7 @@ import {
   calculateWeeklyStudyHours,
 } from '@/types/university.types';
 import { UNIVERSIDAD_THEME, SUBJECT_TYPE_THEME } from '../constants/theme';
+import { useTheme } from '@/theme/ThemeContext';
 
 const T = UNIVERSIDAD_THEME;
 
@@ -62,6 +63,7 @@ const initialSession: ClassSessionFormData = {
 };
 
 export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectModalProps) => {
+  const { colors } = useTheme();
   const addSubject = useUniversityStore(state => state.addSubject);
   const updateSubject = useUniversityStore(state => state.updateSubject);
   
@@ -304,7 +306,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
           <Text style={styles.headerTitle}>{isEditing ? 'Editar Materia' : 'Nueva Materia'}</Text>
           <TouchableOpacity onPress={handleSubmit} activeOpacity={0.8}>
             <LinearGradient
-              colors={[T.colors.primary, T.colors.secondary]}
+              colors={[colors.brand.primary, colors.brand.health]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.saveButton}
@@ -323,7 +325,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
               value={code}
               onChangeText={setCode}
               placeholder="Ej: MAT301"
-              placeholderTextColor={T.colors.textSecondary}
+              placeholderTextColor={colors.text.secondary}
               autoCapitalize="characters"
               maxLength={10}
             />
@@ -337,7 +339,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
               value={name}
               onChangeText={setName}
               placeholder="Ej: Cálculo Diferencial"
-              placeholderTextColor={T.colors.textSecondary}
+              placeholderTextColor={colors.text.secondary}
               maxLength={50}
             />
           </View>

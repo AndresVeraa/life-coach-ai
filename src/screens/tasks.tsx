@@ -20,6 +20,7 @@ import {
   TIME_SLOTS,
 } from '@/features/tasks/tasks.store';
 import type { Category, Frequency, Task } from '@/features/tasks/tasks.store';
+import { colors } from '@/theme/tokens';
 
 type FilterMode = 'all' | 'today' | 'done';
 
@@ -645,7 +646,7 @@ export default function Tasks() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f9fafb' },
+  container: { flex: 1, backgroundColor: colors.bg.base },
   // Header
   header: {
     backgroundColor: '#059669',

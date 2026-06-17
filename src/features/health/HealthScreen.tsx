@@ -18,11 +18,12 @@ import {
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SleepQuality, SleepRecord, WeeklyPoint, useHealthStore } from './health.store';
+import { colors } from '@/theme/tokens';
 
 const { width: screenWidth } = Dimensions.get('window');
 
 const COLORS = {
-  bg: '#0A0A0F',
+  bg: colors.bg.base,
   card: '#12121A',
   chipBg: '#1E1E2E',
   textPrimary: '#F0F0FF',
@@ -655,11 +656,11 @@ export const HealthScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg.base,
   },
   container: {
     flex: 1,
-    backgroundColor: COLORS.bg,
+    backgroundColor: colors.bg.base,
   },
   contentContainer: {
     paddingHorizontal: 16,

@@ -4,6 +4,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { PatternAnalysis } from '@/services/analytics/patternAnalyzer';
 import { Prediction } from '@/services/analytics/predictor';
 import { Insight } from '@/services/analytics/insights';
+import {
+  AppUsage,
+  getUsageStats,
+  hasUsageStatsPermission,
+  openUsageStatsSettings,
+} from '@/services/deviceUsage/DeviceUsageModule';
+import { getTodayRange, getWeekRange } from '@/services/deviceUsage/usageMapper';
 
 /**
  * Estado completo del análisis y predicciones
@@ -26,6 +33,25 @@ export interface AnalyticsState {
   targetMinutesLostPerWeek: number; // Meta (default 3 horas = 180 min)
   enableAutoAnalysis: boolean; // Automático vs manual
 
+  // Uso del celular
+  deviceUsageToday: AppUsage[];
+  deviceUsageWeek: AppUsage[][];
+  topApps: AppUsage[];
+  totalScreenTimeToday: number;
+  totalScreenTimeWeek: number;
+  weeklyComparison: {
+    thisWeek: number;
+    lastWeek: number;
+    changePercent: number;
+    isImproving: boolean;
+  };
+  screenTimeLimit: number;
+  limitExceeded: boolean;
+  hasPermission: boolean;
+  isLoadingUsage: boolean;
+  usageError: string | null;
+  lastFetched: number | null;
+
   // Acciones
   setAnalysis: (analysis: PatternAnalysis) => void;
   setPrediction: (prediction: Prediction) => void;
@@ -41,6 +67,13 @@ export interface AnalyticsState {
   setTarget: (minutes: number) => void;
   setAutoAnalysis: (enabled: boolean) => void;
   setAnalysisFrequency: (frequency: 'daily' | 'weekly' | 'manual') => void;
+
+  // Uso del celular
+  checkPermission: () => Promise<void>;
+  requestPermission: () => void;
+  fetchUsageData: () => Promise<void>;
+  setScreenTimeLimit: (hours: number) => void;
+  getTopApps: (limit?: number) => AppUsage[];
 }
 
 /**
@@ -59,6 +92,23 @@ export const useAnalyticsStore = create<AnalyticsState>()(
       analysisHistory: [],
       targetMinutesLostPerWeek: 180, // 3 horas
       enableAutoAnalysis: true,
+      deviceUsageToday: [],
+      deviceUsageWeek: [],
+      topApps: [],
+      totalScreenTimeToday: 0,
+      totalScreenTimeWeek: 0,
+      weeklyComparison: {
+        thisWeek: 0,
+        lastWeek: 0,
+        changePercent: 0,
+        isImproving: true,
+      },
+      screenTimeLimit: 4 * 60 * 60 * 1000,
+      limitExceeded: false,
+      hasPermission: false,
+      isLoadingUsage: false,
+      usageError: null,
+      lastFetched: null,
 
       // === SETTERS ===
       setAnalysis: (analysis) => {
@@ -124,6 +174,109 @@ export const useAnalyticsStore = create<AnalyticsState>()(
       setAnalysisFrequency: (frequency) => {
         set({ analysisFrequency: frequency });
       },
+
+      checkPermission: async () => {
+        try {
+          const granted = await hasUsageStatsPermission();
+          set({ hasPermission: granted });
+        } catch {
+          set({ hasPermission: false });
+        }
+      },
+
+      requestPermission: () => {
+        openUsageStatsSettings();
+      },
+
+      fetchUsageData: async () => {
+        set({ isLoadingUsage: true, usageError: null });
+
+        try {
+          await get().checkPermission();
+
+          if (!get().hasPermission) {
+            set({
+              deviceUsageToday: [],
+              deviceUsageWeek: [],
+              topApps: [],
+              totalScreenTimeToday: 0,
+              totalScreenTimeWeek: 0,
+              limitExceeded: false,
+              isLoadingUsage: false,
+              lastFetched: Date.now(),
+            });
+            return;
+          }
+
+          const today = getTodayRange();
+          const usageToday = await getUsageStats(today.start, today.end);
+
+          const weekData: AppUsage[][] = [];
+          for (let day = 6; day >= 0; day -= 1) {
+            const dayStart = new Date();
+            dayStart.setDate(dayStart.getDate() - day);
+            dayStart.setHours(0, 0, 0, 0);
+
+            const dayEnd = new Date(dayStart);
+            dayEnd.setHours(23, 59, 59, 999);
+
+            const usage = await getUsageStats(dayStart.getTime(), dayEnd.getTime());
+            weekData.push(usage);
+          }
+
+          const totalToday = usageToday.reduce((sum, item) => sum + item.totalTime, 0);
+          const totalWeek = weekData.flat().reduce((sum, item) => sum + item.totalTime, 0);
+          const topApps = [...usageToday]
+            .sort((a, b) => b.totalTime - a.totalTime)
+            .slice(0, 5);
+
+          const thisWeek = totalWeek;
+          const lastWeekRange = getWeekRange(1);
+          const lastWeekUsage = await getUsageStats(lastWeekRange.start, lastWeekRange.end);
+          const lastWeek = lastWeekUsage.reduce((sum, item) => sum + item.totalTime, 0);
+
+          const changePercent =
+            lastWeek > 0 ? ((thisWeek - lastWeek) / lastWeek) * 100 : thisWeek > 0 ? 100 : 0;
+
+          const limit = get().screenTimeLimit;
+
+          set({
+            deviceUsageToday: usageToday,
+            deviceUsageWeek: weekData,
+            topApps,
+            totalScreenTimeToday: totalToday,
+            totalScreenTimeWeek: totalWeek,
+            weeklyComparison: {
+              thisWeek,
+              lastWeek,
+              changePercent,
+              isImproving: thisWeek <= lastWeek,
+            },
+            limitExceeded: totalToday > limit,
+            isLoadingUsage: false,
+            usageError: null,
+            lastFetched: Date.now(),
+          });
+        } catch (error) {
+          set({
+            isLoadingUsage: false,
+            usageError: error instanceof Error ? error.message : 'Error al cargar uso del dispositivo',
+          });
+        }
+      },
+
+      setScreenTimeLimit: (hours) => {
+        const safeHours = Math.max(1, Math.min(10, Math.round(hours)));
+        const newLimit = safeHours * 60 * 60 * 1000;
+        set((state) => ({
+          screenTimeLimit: newLimit,
+          limitExceeded: state.totalScreenTimeToday > newLimit,
+        }));
+      },
+
+      getTopApps: (limit = 5) => {
+        return get().topApps.slice(0, Math.max(1, limit));
+      },
     }),
     {
       name: 'analytics-store',
@@ -147,6 +300,7 @@ export const useAnalytics = () => {
     lastAnalyzedAt,
     targetMinutesLostPerWeek,
     getPredictionTrend,
+    usageError,
   } = useAnalyticsStore();
 
   return {
@@ -156,6 +310,7 @@ export const useAnalytics = () => {
     lastAnalyzedAt,
     targetMinutesLostPerWeek,
     trend: getPredictionTrend(),
+    usageError,
     isAnalysisStale: lastAnalyzedAt && Date.now() - lastAnalyzedAt > 24 * 60 * 60 * 1000,
   };
 };
@@ -183,10 +338,12 @@ export const useAnalyticsHistory = () => {
     addToPredictionHistory,
     clearHistory,
     getPredictionTrend,
+    analysisHistory,
   } = useAnalyticsStore();
 
   return {
     previousPredictions,
+    analysisHistory,
     addToPredictionHistory,
     clearHistory,
     trend: getPredictionTrend(),

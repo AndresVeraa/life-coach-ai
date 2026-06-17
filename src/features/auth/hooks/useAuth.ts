@@ -5,7 +5,6 @@
  * Wrapper conveniente alrededor de useAuthStore
  */
 
-import { useEffect } from 'react';
 import { useAuthStore } from '@/features/auth/auth.store';
 
 /**
@@ -27,11 +26,6 @@ export const useAuth = () => {
     updateProfile,
   } = useAuthStore();
 
-  // Inicializar store al montar
-  useEffect(() => {
-    initialize();
-  }, [initialize]);
-
   return {
     // Estado
     user,
@@ -40,6 +34,7 @@ export const useAuth = () => {
     isSigningUp,
     error,
     isAuthenticated,
+    initialize,
 
     // Métodos
     login,

@@ -12,6 +12,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useTheme } from '@/theme/ThemeContext';
 
 import Home from '../screens/index';
 import Tasks from '../screens/tasks';
@@ -25,11 +26,11 @@ const Tab = createBottomTabNavigator();
 
 // ── Tab items config ──
 const TAB_ITEMS = [
-  { key: 'AgendaTab', label: 'Agenda', icon: 'calendar-outline', activeColor: '#4F46E5' },
-  { key: 'TasksTab', label: 'Mi Plan', icon: 'leaf-outline', activeColor: '#059669' },
-  { key: 'HealthTab', label: 'Salud', icon: 'heart-outline', activeColor: '#dc2626' },
-  { key: 'CoachTab', label: 'Coach', icon: 'chatbubble-ellipses-outline', activeColor: '#7c3aed' },
-  { key: 'AnalyticsTab', label: 'Analítica', icon: 'bar-chart-outline', activeColor: '#0891b2' },
+  { key: 'AgendaTab', label: 'Agenda', icon: 'calendar-outline' },
+  { key: 'TasksTab', label: 'Mi Plan', icon: 'leaf-outline' },
+  { key: 'HealthTab', label: 'Salud', icon: 'heart-outline' },
+  { key: 'CoachTab', label: 'Coach', icon: 'chatbubble-ellipses-outline' },
+  { key: 'AnalyticsTab', label: 'Analítica', icon: 'bar-chart-outline' },
 ];
 
 // ── Responsive scaler ──
@@ -50,6 +51,7 @@ function CarouselTabItem({
   onPress: () => void;
   screenWidth: number;
 }) {
+  const { colors } = useTheme();
   const scaleAnim = useRef(new Animated.Value(focused ? 1 : 0)).current;
   const bubbleAnim = useRef(new Animated.Value(focused ? 1 : 0)).current;
 
@@ -106,7 +108,7 @@ function CarouselTabItem({
             width: rs(48, screenWidth),
             height: rs(48, screenWidth),
             borderRadius: rs(24, screenWidth),
-            backgroundColor: item.activeColor + '15',
+            backgroundColor: colors.brand.primarySoft,
             transform: [{ scale: bubbleScale }],
             opacity: bubbleOpacity,
           }}
@@ -119,7 +121,7 @@ function CarouselTabItem({
           <Ionicons
             name={item.icon as React.ComponentProps<typeof Ionicons>['name']}
             size={focused ? rs(24, screenWidth) : rs(20, screenWidth)}
-            color={focused ? item.activeColor : '#9ca3af'}
+            color={focused ? colors.brand.primary : colors.text.tertiary}
           />
         </Animated.Text>
       </View>
@@ -129,7 +131,7 @@ function CarouselTabItem({
         style={{
           fontSize: rs(10, screenWidth),
           fontWeight: focused ? '700' : '400',
-          color: focused ? item.activeColor : '#9ca3af',
+          color: focused ? colors.brand.primary : colors.text.tertiary,
           marginTop: rs(2, screenWidth),
         }}
         numberOfLines={1}
@@ -143,7 +145,7 @@ function CarouselTabItem({
           width: focused ? rs(5, screenWidth) : 0,
           height: focused ? rs(5, screenWidth) : 0,
           borderRadius: rs(3, screenWidth),
-          backgroundColor: item.activeColor,
+          backgroundColor: colors.brand.primary,
           marginTop: rs(3, screenWidth),
         }}
       />
@@ -153,6 +155,7 @@ function CarouselTabItem({
 
 // ── Custom Tab Bar (carousel) ──
 function CarouselTabBar({ state, descriptors, navigation }: any) {
+  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -166,12 +169,12 @@ function CarouselTabBar({ state, descriptors, navigation }: any) {
   return (
     <View
       style={{
-        backgroundColor: '#ffffff',
-        borderTopWidth: 1,
-        borderTopColor: '#f3f4f6',
+        backgroundColor: colors.bg.surface1,
+        borderTopWidth: 0.5,
+        borderTopColor: colors.border.subtle,
         paddingBottom: Platform.OS === 'ios' ? rs(20, width) : rs(6, width),
         elevation: 12,
-        shadowColor: '#000',
+        shadowColor: 'rgba(0,0,0,1)',
         shadowOffset: { width: 0, height: -4 },
         shadowOpacity: 0.06,
         shadowRadius: 8,
@@ -235,6 +238,8 @@ function TabNavigator() {
 }
 
 export default function AppNavigator() {
+  const { colors } = useTheme();
+
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
@@ -246,9 +251,9 @@ export default function AppNavigator() {
             headerShown: true,
             headerTitle: 'Universidad',
             headerBackTitle: 'Atrás',
-            headerTintColor: '#4F46E5',
+            headerTintColor: colors.brand.primary,
             headerStyle: {
-              backgroundColor: '#FFFFFF',
+              backgroundColor: colors.bg.surface1,
             },
             headerTitleStyle: {
               fontWeight: '600',

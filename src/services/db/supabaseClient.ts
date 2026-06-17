@@ -7,11 +7,33 @@ import { getConfig } from '@/constants/config';
 let supabaseInstance: SupabaseClient | null = null;
 
 /**
+ * Opciones para crear el cliente de Supabase
+ */
+interface SupabaseClientOptions {
+  accessToken?: string;
+}
+
+/**
  * Obtener cliente de Supabase inicializado
  * @throws Error si las credenciales no están configuradas
  */
-export const getSupabaseClient = (): SupabaseClient => {
+export const getSupabaseClient = (options?: SupabaseClientOptions): SupabaseClient => {
   if (supabaseInstance) {
+    // Si se proporciona un accessToken y es diferente al actual, crear nuevo cliente
+    if (options?.accessToken) {
+      const config = getConfig();
+      return createClient(config.env.SUPABASE_URL, config.env.SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+        },
+        global: {
+          headers: {
+            Authorization: `Bearer ${options.accessToken}`,
+          },
+        },
+      });
+    }
     return supabaseInstance;
   }
 
@@ -29,10 +51,22 @@ export const getSupabaseClient = (): SupabaseClient => {
       persistSession: true,
       autoRefreshToken: true,
     },
+    ...(options?.accessToken && {
+      global: {
+        headers: {
+          Authorization: `Bearer ${options.accessToken}`,
+        },
+      },
+    }),
   });
 
   return supabaseInstance;
 };
+
+/**
+ * Cliente anónimo (alias de getSupabaseClient — mismo cliente, Supabase maneja auth por headers)
+ */
+export const getAnonSupabaseClient = (): SupabaseClient => getSupabaseClient();
 
 /**
  * Cliente de Supabase (lazy initialization)

@@ -1,0 +1,120 @@
+PROYECTO DE GRADO: LIFE COACH AI
+
+1. RESUMEN DEL PROYECTO (maximo 250 palabras)
+Life Coach AI es una aplicacion movil orientada a la organizacion personal, la construccion de habitos y la mejora de la productividad academica. La propuesta nace de una necesidad frecuente en estudiantes y jovenes profesionales: administrar tareas, horarios y metas semanales en un solo entorno digital, evitando la fragmentacion entre diferentes aplicaciones. El proyecto integra modulos para plan diario, seguimiento de tareas, agenda de clases, control basico de salud y apoyo de coaching con IA para reforzar decisiones y continuidad de habitos.
+
+A nivel tecnico, el sistema se desarrolla con React Native para ofrecer una experiencia multiplataforma, Supabase como backend para autenticacion y datos, y TypeScript para mejorar mantenibilidad y calidad del codigo. El enfoque funcional es simple: convertir objetivos abstractos en acciones concretas, medibles y calendarizadas. Con ello, se espera reducir la procrastinacion, mejorar el cumplimiento semanal de actividades y facilitar la autogestion del tiempo.
+
+La propuesta aporta una herramienta practica y escalable que combina planeacion, seguimiento y retroalimentacion en una sola app. Su valor principal esta en ayudar al usuario a pasar de la intencion a la ejecucion mediante rutinas claras, recordatorios y visualizacion del progreso.
+
+2.1. PALABRAS CLAVE (maximo cinco)
+1. React Native
+2. Supabase
+3. TypeScript
+4. Android
+5. Habitos digitales
+
+3. PLANTEAMIENTO DEL PROBLEMA (maximo 200 palabras)
+Muchos estudiantes presentan dificultades para organizar su tiempo entre clases, tareas, compromisos personales y metas de desarrollo. En la practica, suelen usar varias herramientas desconectadas (notas, calendario, mensajeria), lo que produce dispersion de informacion, baja trazabilidad y poca continuidad en los habitos. Esta situacion incrementa la procrastinacion, reduce el cumplimiento de actividades semanales y genera estres por acumulacion de pendientes.
+
+Adicionalmente, la falta de seguimiento estructurado impide evaluar avances de manera objetiva. Sin indicadores simples y recordatorios oportunos, los usuarios no detectan a tiempo retrasos ni ajustan su plan diario. El problema no es solo de disponibilidad de apps, sino de integracion funcional y acompanamiento en la toma de decisiones cotidianas.
+
+En consecuencia, se requiere una solucion movil unificada que permita planear, ejecutar y monitorear actividades en un flujo continuo, con apoyo de analitica y coaching digital, para fortalecer la gestion del tiempo y la formacion de habitos sostenibles.
+
+JUSTIFICACION (maximo 200 palabras)
+Este proyecto se desarrolla para responder a una necesidad real de organizacion personal en contextos academicos: convertir metas semanales en acciones diarias verificables. Su utilidad radica en que integra agenda, tareas y seguimiento de habitos en una sola plataforma, reduciendo friccion operativa y mejorando la disciplina de ejecucion.
+
+La propuesta soluciona tres vacios comunes: (1) falta de centralizacion de la informacion, (2) baja visibilidad del progreso y (3) ausencia de retroalimentacion rapida para corregir desordenes de planificacion. Al incorporar recordatorios, metricas basicas y acompanamiento de coaching con IA, la aplicacion favorece decisiones mas consistentes y sostenidas.
+
+El aporte del proyecto es doble. En lo practico, ofrece una herramienta funcional para mejorar productividad y bienestar cotidiano. En lo academico, demuestra la viabilidad de una arquitectura movil moderna con React Native, Supabase y TypeScript para resolver problemas de autogestion. Tambien sienta bases para futuras extensiones, como modelos predictivos de cumplimiento y personalizacion avanzada de rutinas.
+
+4. MARCO TEORICO Y ESTADO DEL ARTE (maximo 1000 palabras)
+4.1 Marco teorico
+La gestion del tiempo puede entenderse como el conjunto de estrategias para priorizar actividades, asignar recursos temporales y controlar la ejecucion frente a metas definidas. En poblaciones estudiantiles, esta competencia se relaciona con rendimiento academico, autorregulacion y bienestar psicologico. Modelos de productividad personal, como la planificacion por bloques de tiempo y la descomposicion de objetivos en tareas pequenas, han mostrado utilidad para reducir la sobrecarga cognitiva y mejorar la finalizacion de actividades.
+
+La teoria de formacion de habitos indica que la repeticion de conductas en contextos estables, junto con senales y recompensas, fortalece rutinas sostenibles. En aplicaciones digitales, esto se traduce en recordatorios, seguimiento de rachas y retroalimentacion visual del progreso. Desde la perspectiva de experiencia de usuario, la simplicidad de interaccion y la claridad de estados son factores clave para mantener adherencia.
+
+En ingenieria de software, el enfoque multiplataforma con React Native permite construir aplicaciones moviles para Android e iOS con una base de codigo compartida, reduciendo tiempos de desarrollo. TypeScript agrega tipado estatico y disminuye errores en mantenimiento. Por su parte, Supabase provee autenticacion, base de datos y sincronizacion en la nube, facilitando arquitecturas modernas para productos centrados en datos.
+
+4.2 Estado del arte
+A nivel internacional existen aplicaciones de productividad y habitos como Todoist, Notion, Trello y Habitica. Estas soluciones aportan funciones valiosas de gestion de tareas, colaboracion y motivacion, pero suelen requerir configuraciones extensas o no integran de forma nativa agenda academica, seguimiento de bienestar y coaching contextual en una sola experiencia.
+
+En la region latinoamericana, el uso de herramientas digitales para organizacion personal ha crecido por la expansion del aprendizaje hibrido y remoto. Sin embargo, muchos usuarios terminan combinando varias apps sin integracion efectiva. Esto provoca duplicidad de datos y menor continuidad de uso. El reto actual no es solo agregar funcionalidades, sino disenar flujos simples que conecten planificacion, ejecucion y retroalimentacion.
+
+En el contexto nacional, las iniciativas universitarias suelen promover plataformas institucionales para gestion academica, pero estas no siempre cubren necesidades de habitos personales, metas semanales y acompanamiento individual. Por ello, una app enfocada en autogestion integral puede complementar el ecosistema institucional.
+
+4.3 Referentes conceptuales aplicados al proyecto
+- Productividad personal: priorizacion diaria, tareas accionables y seguimiento semanal.
+- Habitos: consistencia, frecuencia y retroalimentacion sobre cumplimiento.
+- Analitica ligera: indicadores de avance para detectar retrasos tempranos.
+- Coaching digital: mensajes y sugerencias para sostener compromiso.
+- Arquitectura moderna: cliente movil, backend como servicio y tipado estricto.
+
+4.4 Posicionamiento de la propuesta
+Life Coach AI se posiciona como una herramienta de integracion funcional para estudiantes: agenda de clases, tareas, habitos y apoyo de IA en un flujo unico. Su diferencial no es competir por complejidad, sino por claridad operativa y continuidad de uso. Este enfoque responde a la evidencia de que la adopcion sostenida depende de interfaces simples, objetivos concretos y seguimiento visible.
+
+5. DELIMITACION
+5.1 OBJETIVO GENERAL
+Disenar e implementar una aplicacion movil multiplataforma que permita planificar, monitorear y mejorar la organizacion diaria y semanal de estudiantes mediante gestion de tareas, agenda academica, seguimiento de habitos y apoyo de coaching digital.
+
+5.2 OBJETIVOS ESPECIFICOS
+1. Identificar y modelar los requerimientos funcionales de plan diario, agenda y seguimiento de habitos.
+2. Desarrollar los modulos principales de tareas, calendario academico y control de progreso semanal.
+3. Integrar autenticacion y almacenamiento en la nube para persistencia y sincronizacion de datos.
+4. Implementar indicadores basicos de cumplimiento para apoyar decisiones de mejora.
+5. Validar la usabilidad y utilidad de la aplicacion con pruebas funcionales y retroalimentacion de usuarios.
+
+5.3 ACOTACIONES
+- Herramientas principales: React Native, TypeScript y Supabase.
+- Alcance funcional: organizacion personal academica; no incluye diagnostico clinico ni intervenciones psicologicas.
+- Poblacion objetivo inicial: estudiantes universitarios.
+- Plataforma prioritaria: Android; iOS como extension compatible.
+- Tiempo estimado del proyecto: 12 semanas + buffer de contingencia.
+- Presupuesto: enfoque de bajo costo usando servicios y herramientas con planes gratuitos o educativos.
+
+6. TAREAS Y CRONOGRAMA DE ACTIVIDADES
+6.1 Cronograma y descripcion de actividades
+
+Tabla 6.1. Cronograma y descripcion de actividades (12 semanas)
+Actividad | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
+1. Levantamiento y analisis de requisitos | X | X |   |   |   |   |   |   |   |   |   |  
+2. Diseno funcional y prototipo UI |   | X | X |   |   |   |   |   |   |   |   |  
+3. Desarrollo de modulos base (auth, tareas, agenda) |   |   | X | X | X | X |   |   |   |   |   |  
+4. Integracion backend y sincronizacion |   |   |   |   | X | X | X |   |   |   |   |  
+5. Analitica, ajustes y pruebas funcionales |   |   |   |   |   |   | X | X | X |   |   |  
+6. Documentacion, validacion final y sustentacion |   |   |   |   |   |   |   |   | X | X | X | X
+
+Descripcion de actividades (lista de tareas)
+1. Definir alcance, usuarios objetivo y requerimientos priorizados.
+2. Construir prototipo navegable y reglas de interaccion.
+3. Implementar autenticacion, tareas, agenda y gestion de habitos.
+4. Conectar base de datos, seguridad y sincronizacion.
+5. Ejecutar pruebas, medir cumplimiento y corregir incidencias.
+6. Elaborar informe final, presentacion y evidencias de resultados.
+
+7. RESULTADOS/PRODUCTOS ESPERADOS Y POTENCIALES BENEFICIARIOS
+Resultados esperados
+- Aplicacion movil funcional para planificacion diaria y semanal.
+- Modulos integrados de tareas, agenda y seguimiento de habitos.
+- Tablero basico de progreso y cumplimiento de metas.
+- Documentacion tecnica y de usuario para operacion y mantenimiento.
+- Evidencia de validacion funcional con casos de uso priorizados.
+
+Potenciales beneficiarios
+- Estudiantes universitarios con alta carga academica.
+- Docentes tutores que acompanen procesos de planeacion.
+- Programas academicos interesados en herramientas de apoyo al rendimiento.
+- Jovenes profesionales que necesiten mejorar organizacion personal.
+
+8. REFERENCIAS BIBLIOGRAFICAS (APA 7)
+Atlassian. (2024). Trello guide: Project and task management. https://www.atlassian.com/software/trello
+
+Microsoft. (2024). TypeScript documentation. https://www.typescriptlang.org/docs/
+
+Notion Labs. (2024). Notion help center. https://www.notion.so/help
+
+React Native Team. (2024). React Native documentation. https://reactnative.dev/docs/getting-started
+
+Supabase. (2024). Supabase documentation. https://supabase.com/docs
+
+Todoist. (2024). Productivity methods and task management resources. https://todoist.com/productivity-methods

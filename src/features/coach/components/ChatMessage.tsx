@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
 import type { CoachMessageItem } from '../coach.store';
+import MarkdownMessage from '@/components/ui/MarkdownMessage';
 
 interface ChatMessageProps {
   message: CoachMessageItem;
@@ -23,16 +24,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({ message }) => {
     <View
       className={`flex-row mb-4 px-4 ${isUser ? 'justify-end' : 'justify-start'}`}
     >
-      <View
-        className={`max-w-xs rounded-2xl px-4 py-2 ${
-          isUser ? 'bg-indigo-600 rounded-br-none' : 'bg-gray-200 rounded-bl-none'
-        }`}
-      >
-        <Text
-          className={`text-base ${isUser ? 'text-white' : 'text-gray-900'}`}
-        >
-          {message.text}
-        </Text>
+      <View className="max-w-xs">
+        <MarkdownMessage text={message.text} role={isUser ? 'user' : 'assistant'} />
         <Text
           className={`text-xs mt-1 ${isUser ? 'text-indigo-100' : 'text-gray-500'}`}
         >

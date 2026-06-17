@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useUniversityStore, useCurrentWeekSummary } from '../university.store';
 import { Subject, SubjectType, DayOfWeek } from '@/types/university.types';
 import { UNIVERSIDAD_THEME, SUBJECT_TYPE_THEME } from '../constants/theme';
+import { useTheme } from '@/theme/ThemeContext';
 
 const T = UNIVERSIDAD_THEME;
 
@@ -50,6 +51,7 @@ interface SubjectsViewProps {
 }
 
 export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps) => {
+  const { colors } = useTheme();
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const subjects = useUniversityStore(state => state.subjects);
@@ -258,18 +260,18 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
   };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView style={[styles.container, { backgroundColor: colors.bg.base }]}>
       {/* Resumen total */}
       <View style={styles.totalsRow}>
-        <View style={[styles.totalCard, { backgroundColor: 'rgba(124, 111, 205, 0.15)' }]}>
+        <View style={[styles.totalCard, { backgroundColor: colors.brand.primarySoft }]}>
           <Text style={[styles.totalLabel, { color: T.colors.primary }]}>Créditos</Text>
           <Text style={[styles.totalValue, { color: T.colors.primary }]}>{totalCredits}</Text>
         </View>
-        <View style={[styles.totalCard, { backgroundColor: 'rgba(78, 205, 196, 0.15)' }]}>
+        <View style={[styles.totalCard, { backgroundColor: colors.brand.healthSoft }]}>
           <Text style={[styles.totalLabel, { color: T.colors.secondary }]}>Clase/sem</Text>
           <Text style={[styles.totalValue, { color: T.colors.secondary }]}>{totalClassHours}h</Text>
         </View>
-        <View style={[styles.totalCard, { backgroundColor: 'rgba(74, 222, 128, 0.15)' }]}>
+        <View style={[styles.totalCard, { backgroundColor: colors.brand.warningSoft }]}>
           <Text style={[styles.totalLabel, { color: T.colors.success }]}>Estudio/sem</Text>
           <Text style={[styles.totalValue, { color: T.colors.success }]}>{totalStudyHours}h</Text>
         </View>

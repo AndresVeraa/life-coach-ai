@@ -19,6 +19,7 @@ import {
   FOCUS_CATEGORIES,
   AuditEntry,
 } from '../features/audit/types';
+import { colors } from '@/theme/tokens';
 
 // ── Helpers ──
 function formatMinutes(m: number): string {
@@ -572,8 +573,8 @@ export default function Audit() {
 
 // ══════ STYLES ══════
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  header: { backgroundColor: '#F59E0B' },
+  container: { flex: 1, backgroundColor: colors.bg.base },
+  header: { backgroundColor: colors.brand.warning },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerTitle: { fontSize: 20, fontWeight: '800', color: '#FFF' },
   headerSub: { fontSize: 12, color: '#FEF3C7', marginTop: 2 },

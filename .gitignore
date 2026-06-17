@@ -44,3 +44,8 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Secrets and envs (project-specific)
+google-service-account.json
+.env
+.env.*

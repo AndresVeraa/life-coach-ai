@@ -405,7 +405,17 @@ export const useAuthStore = create<AuthState>()(
        */
       initialize: async () => {
         const config = getConfig();
-        
+        const INIT_TIMEOUT_MS = 8000;
+
+        // Timeout de seguridad: si la inicialización tarda más de 8s
+        // (ej: SecureStore bloqueado, Supabase sin respuesta), forzar isLoading: false
+        const timeoutHandle = setTimeout(() => {
+          if (get().isLoading) {
+            console.warn('[Auth] Timeout de inicialización — forzando isLoading: false');
+            set({ isLoading: false, isAuthenticated: false });
+          }
+        }, INIT_TIMEOUT_MS);
+
         try {
           set({ isLoading: true, error: null });
 
@@ -469,6 +479,7 @@ export const useAuthStore = create<AuthState>()(
           console.error('[Auth] Initialize error:', message);
           set({ error: message, user: null, session: null, tokens: null, isAuthenticated: false });
         } finally {
+          clearTimeout(timeoutHandle);
           set({ isLoading: false });
         }
       },
@@ -580,18 +591,16 @@ export const useAuthStore = create<AuthState>()(
               const tokens = extractTokensFromSession(data.session);
               await saveTokensToSecureStore(tokens);
 
+              // El trigger on_auth_user_created ya creó el perfil.
+              // Solo lo leemos y sincronizamos el nombre (por si el usuario pasó uno personalizado).
               const authenticatedClient = getSupabaseClient({ accessToken: tokens.access_token });
-              
-              // Crear perfil en tabla user_profiles
-              const { error: profileError } = await authenticatedClient.from('user_profiles').insert({
-                id: data.user.id,
-                email: data.user.email,
-                name: name || email.split('@')[0],
-                created_at: new Date().toISOString(),
-              });
+              const { error: profileUpdateError } = await authenticatedClient
+                .from('user_profiles')
+                .update({ name: name || email.split('@')[0], email: data.user.email })
+                .eq('id', data.user.id);
 
-              if (profileError) {
-                console.warn('[Auth] Error creando perfil:', profileError);
+              if (profileUpdateError) {
+                console.warn('[Auth] Error actualizando perfil post-signup:', profileUpdateError);
               }
 
               const user: AuthUser = {
