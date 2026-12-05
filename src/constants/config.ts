@@ -25,8 +25,6 @@ export const isEASBuild = (): boolean => {
 interface AppExtra {
   supabaseUrl?: string;
   supabaseAnonKey?: string;
-  openaiApiKey?: string;
-  geminiApiKey?: string;
   debugMode?: boolean;
   eas?: {
     projectId?: string;
@@ -40,8 +38,6 @@ interface ManifestWithExtra {
 interface EnvConfig {
   SUPABASE_URL: string;
   SUPABASE_ANON_KEY: string;
-  OPENAI_API_KEY: string;
-  GEMINI_API_KEY: string;
   DEBUG_MODE: boolean;
   EAS_PROJECT_ID: string;
 }
@@ -120,16 +116,6 @@ const getExtraConfig = (): AppExtra => {
       manifest2Extra.supabaseAnonKey ||
       manifestExtra.supabaseAnonKey ||
       process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
-    openaiApiKey:
-      expoExtra.openaiApiKey ||
-      manifest2Extra.openaiApiKey ||
-      manifestExtra.openaiApiKey ||
-      process.env.EXPO_PUBLIC_OPENAI_API_KEY,
-    geminiApiKey:
-      expoExtra.geminiApiKey ||
-      manifest2Extra.geminiApiKey ||
-      manifestExtra.geminiApiKey ||
-      process.env.EXPO_PUBLIC_GEMINI_API_KEY,
     debugMode:
       expoExtra.debugMode ??
       manifest2Extra.debugMode ??
@@ -200,14 +186,9 @@ export const getConfig = (): FullConfig => {
   // En EAS builds, estas pueden estar vacías en build time pero llegar en runtime
   const supabaseUrl = validateEnvVar(extra.supabaseUrl, 'EXPO_PUBLIC_SUPABASE_URL', true);
   const supabaseAnonKey = validateEnvVar(extra.supabaseAnonKey, 'EXPO_PUBLIC_SUPABASE_ANON_KEY', true);
-  const openaiApiKey = validateEnvVar(extra.openaiApiKey, 'EXPO_PUBLIC_OPENAI_API_KEY', false);
-  const geminiApiKey = validateEnvVar(extra.geminiApiKey, 'EXPO_PUBLIC_GEMINI_API_KEY', false);
+  // Las claves de IA ya NO viven en la app: el coach llama a la Edge Function `coach-ai`
+  // (supabase/functions/coach-ai), que guarda GEMINI_API_KEY como secreto del servidor.
   const easProjectId = extra.eas?.projectId || '';
-
-  // Verificar que al menos una API key de IA esté configurada
-  if (!openaiApiKey && !geminiApiKey) {
-    configWarnings.push('⚠️ No AI API key configured. Set EXPO_PUBLIC_OPENAI_API_KEY or EXPO_PUBLIC_GEMINI_API_KEY');
-  }
 
   // Warning si no hay EAS Project ID (solo en desarrollo local)
   if (!easProjectId && !isEASBuild()) {
@@ -218,8 +199,6 @@ export const getConfig = (): FullConfig => {
     env: {
       SUPABASE_URL: supabaseUrl,
       SUPABASE_ANON_KEY: supabaseAnonKey,
-      OPENAI_API_KEY: openaiApiKey,
-      GEMINI_API_KEY: geminiApiKey,
       DEBUG_MODE: extra.debugMode ?? false,
       EAS_PROJECT_ID: easProjectId,
     },
@@ -348,12 +327,6 @@ export const ENV = {
   },
   get SUPABASE_ANON_KEY() {
     return getConfig().env.SUPABASE_ANON_KEY;
-  },
-  get OPENAI_API_KEY() {
-    return getConfig().env.OPENAI_API_KEY;
-  },
-  get GEMINI_API_KEY() {
-    return getConfig().env.GEMINI_API_KEY;
   },
   get DEBUG_MODE() {
     return getConfig().env.DEBUG_MODE;

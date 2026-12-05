@@ -181,8 +181,6 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     // Variables de entorno para la app
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
-    openaiApiKey: process.env.EXPO_PUBLIC_OPENAI_API_KEY,
-    geminiApiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY,
     debugMode: process.env.EXPO_PUBLIC_DEBUG_MODE === 'true',
   },
   

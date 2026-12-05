@@ -38,8 +38,6 @@ export const validateAppConfig = (): ConfigValidationResult => {
     console.log('[ConfigValidator] Running in EAS Build environment');
     console.log('[ConfigValidator] Supabase URL:', config.env.SUPABASE_URL ? '✓ present' : '✗ missing');
     console.log('[ConfigValidator] Supabase Key:', config.env.SUPABASE_ANON_KEY ? '✓ present' : '✗ missing');
-    console.log('[ConfigValidator] Gemini Key:', config.env.GEMINI_API_KEY ? '✓ present' : '✗ missing');
-    console.log('[ConfigValidator] OpenAI Key:', config.env.OPENAI_API_KEY ? '✓ present' : '✗ missing');
     console.log('[ConfigValidator] EAS Project ID:', config.env.EAS_PROJECT_ID ? '✓ present' : '✗ missing');
     console.log('[ConfigValidator] ========================================');
   }
@@ -87,7 +85,6 @@ export const useConfigValidation = () => {
     errors: result.errors,
     warnings: result.warnings,
     isEASBuild: isEASBuild(),
-    hasAiKey: !!(config.env.OPENAI_API_KEY || config.env.GEMINI_API_KEY),
     hasSupabase: !!(config.env.SUPABASE_URL && config.env.SUPABASE_ANON_KEY),
   };
 };

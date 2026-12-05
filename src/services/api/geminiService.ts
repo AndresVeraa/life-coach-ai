@@ -1,21 +1,13 @@
-import axios from 'axios';
 import { getConfig } from '@/constants/config';
+import { getSupabaseClient } from '@/services/db/supabaseClient';
+import { useAuthStore } from '@/features/auth/auth.store';
 
 /**
- * Obtener API key de forma segura
+ * El coach ya no llama a Gemini directamente: usa la Edge Function `coach-ai`
+ * (supabase/functions/coach-ai). La clave de Gemini vive solo en el servidor,
+ * la función exige sesión válida y limita el uso diario por usuario.
  */
-const getApiKey = (): string => {
-  const config = getConfig();
-  return config.env.GEMINI_API_KEY;
-};
-
-/**
- * Construir URL de Gemini API
- */
-const getGeminiUrl = (): string => {
-  const apiKey = getApiKey();
-  return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-};
+const COACH_FUNCTION = 'coach-ai';
 
 // --- Tool Call types ---
 export interface ToolCall {
@@ -74,8 +66,9 @@ export const sendMessageToGemini = async (
   history: { role: 'user' | 'assistant'; text: string }[],
   userMessage: string
 ): Promise<AIResponse> => {
-  if (!getApiKey()) {
-    return { text: '❌ Falta la API Key. Añade EXPO_PUBLIC_GEMINI_API_KEY a tu archivo .env' };
+  const accessToken = await useAuthStore.getState().getAccessToken();
+  if (!accessToken) {
+    return { text: '🔒 Inicia sesión de nuevo para hablar con tu Coach.' };
   }
 
   try {
@@ -109,15 +102,23 @@ export const sendMessageToGemini = async (
       }
     }
 
-    const response = await axios.post(getGeminiUrl(), {
-      contents,
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 800,
+    const supabase = getSupabaseClient({ accessToken });
+    const { data, error } = await supabase.functions.invoke(COACH_FUNCTION, {
+      body: {
+        contents,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 800,
+        },
       },
     });
+    if (error) {
+      // FunctionsHttpError trae la respuesta HTTP en `context`
+      const status = (error as { context?: { status?: number } }).context?.status;
+      throw Object.assign(new Error(error.message), { response: { status } });
+    }
 
-    const rawText = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
 
     // Parsear respuesta buscando bloques JSON de tool calls
     const jsonMatch = rawText.match(/```json\s*\n?([\s\S]*?)\n?\s*```/);
@@ -152,14 +153,16 @@ export const sendMessageToGemini = async (
     }
 
     let errorMsg = 'Lo siento, tuve un problema de conexión.';
-    if (error.response?.status === 400) {
-      const detail = error.response?.data?.error?.message || '';
-      errorMsg = `⚠️ Error en la solicitud: ${detail || 'Formato inválido'}`;
-    } else if (error.response?.status === 401) {
-      errorMsg = '❌ API Key inválida. Verifica tu EXPO_PUBLIC_GEMINI_API_KEY.';
-    } else if (error.response?.status === 429) {
-      errorMsg = '⏳ Límite de uso alcanzado. Intenta en un momento.';
-    } else if (error.message === 'Network Error') {
+    const status = error.response?.status;
+    if (status === 400) {
+      errorMsg = '⚠️ No pude procesar ese mensaje. Intenta escribirlo de otra forma.';
+    } else if (status === 401) {
+      errorMsg = '🔒 Tu sesión expiró. Vuelve a iniciar sesión.';
+    } else if (status === 429) {
+      errorMsg = '⏳ Alcanzaste el límite de mensajes de hoy. Vuelve mañana.';
+    } else if (status === 404) {
+      errorMsg = '🛠️ El Coach aún no está desplegado en el servidor (función coach-ai).';
+    } else if (/network|fetch/i.test(error.message || '')) {
       errorMsg = '📡 Sin conexión a internet.';
     }
 

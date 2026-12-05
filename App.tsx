@@ -84,7 +84,6 @@ export default function App() {
       console.log('[App] Config validation:', result.isValid ? '✓ Valid' : '✗ Invalid');
       console.log('[App] Supabase URL:', config.env.SUPABASE_URL ? '✓ present' : '✗ missing');
       console.log('[App] Supabase Key:', config.env.SUPABASE_ANON_KEY ? '✓ present' : '✗ missing');
-      console.log('[App] AI Key:', (config.env.OPENAI_API_KEY || config.env.GEMINI_API_KEY) ? '✓ present' : '✗ missing');
       console.log('[App] ========================================');
     }
 
