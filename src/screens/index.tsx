@@ -434,9 +434,9 @@ export default function Home() {
               <Text style={[styles.clockText, { fontSize: rs(isSmallScreen ? 16 : 20, W) }]}>{formatCurrentTime()}</Text>
             </View>
             <TouchableOpacity
-              onPress={() => navigation.navigate('Profile')}
+              onPress={() => navigation.navigate('YoTab')}
               accessibilityRole="button"
-              accessibilityLabel="Abrir perfil y ajustes"
+              accessibilityLabel="Abrir Yo: perfil y ajustes"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg.surface2 }}
             >

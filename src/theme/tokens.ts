@@ -76,14 +76,15 @@ export const darkColors = {
     success: '#0F172A',           // sobre #34D399: 9,29:1
   },
   header: {
-    brandBg: '#312E81',           // cabecera de marca en oscuro (on.brandHeader encima)
+    brandBg: '#312E81',           // cabecera de marca en oscuro (onBrandBg encima)
     onBrandBg: '#F1F5F9',
+    successBg: '#34D399',         // cabecera de Hábitos (on.success encima: 9,29:1)
   },
   // Text
   text: {
     primary: '#F1F5F9',           // Slate 100
     secondary: '#94A3B8',         // Slate 400
-    tertiary: '#7C8BA1',          // 5,17:1 sobre surface1 (antes #64748B, 3,76 ✗)
+    tertiary: '#8695AB',          // ≥4,5:1 sobre base y surface1-3 (spec 1.1; antes #64748B)
     inverse: '#0F172A',           // Slate 900 (sobre fondos claros)
     link: '#818CF8',              // Indigo 400
   },
@@ -129,19 +130,19 @@ export const lightColors = {
     DEFAULT: '#10B981',           // Emerald 500 (rellenos)
     soft: 'rgba(16, 185, 129, 0.12)',
     bg: '#ECFDF5',
-    text: '#047857',              // 5,48:1
+    text: '#046C4E',              // ≥4,5:1 hasta surface3 (spec 1.1)
   },
   warning: {
     DEFAULT: '#F59E0B',           // Amber 500 (rellenos)
     soft: 'rgba(245, 158, 11, 0.12)',
     bg: '#FFFBEB',
-    text: '#B45309',              // 5,02:1
+    text: '#92400E',              // ≥4,5:1 hasta surface3 (spec 1.1)
   },
   danger: {
     DEFAULT: '#EF4444',           // Red 500 (rellenos)
     soft: 'rgba(239, 68, 68, 0.12)',
     bg: '#FEF2F2',
-    text: '#DC2626',              // 4,83:1
+    text: '#B91C1C',              // ≥4,5:1 hasta surface3 (spec 1.1)
   },
   info: {
     DEFAULT: '#0EA5E9',           // Sky 500 (rellenos)
@@ -151,16 +152,17 @@ export const lightColors = {
   },
   on: {
     brand: '#FFFFFF',             // sobre #4F46E5: 6,29:1
-    success: '#FFFFFF',           // sobre success.text #047857: 5,48:1
+    success: '#FFFFFF',           // sobre header.successBg #046C4E
   },
   header: {
     brandBg: '#4F46E5',
     onBrandBg: '#FFFFFF',
+    successBg: '#046C4E',         // cabecera de Hábitos (on.success encima)
   },
   text: {
     primary: '#0F172A',           // Slate 900
     secondary: '#475569',         // Slate 600
-    tertiary: '#64748B',          // 4,76:1 sobre blanco (antes #94A3B8, 2,56 ✗)
+    tertiary: '#56657A',          // ≥4,5:1 sobre base y surface1-3 (spec 1.1; antes #94A3B8)
     inverse: '#F8FAFC',           // Slate 50
     link: '#4F46E5',              // Indigo 600
   },

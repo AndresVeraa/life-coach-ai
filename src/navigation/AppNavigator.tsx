@@ -1,277 +1,170 @@
-import React, { useRef, useEffect } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ScrollView,
-  Animated,
-  useWindowDimensions,
-  Platform,
-} from 'react-native';
+import React, { useMemo } from 'react';
+import { NavigationContainer, DefaultTheme, DarkTheme, Theme } from '@react-navigation/native';
+import { createNativeStackNavigator, NativeStackNavigationOptions } from '@react-navigation/native-stack';
+import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 
 import Home from '../screens/index';
 import Tasks from '../screens/tasks';
 import Health from '../screens/health';
 import Coach from '../screens/coach';
+import Audit from '../screens/audit';
 import { AnalyticsScreen } from '../features/analytics/screens/AnalyticsScreen';
 import { UniversityScheduleScreen } from '../features/agenda/screens/UniversityScheduleScreen';
 import { ProfileScreen } from '../features/auth/screens/ProfileScreen';
+import { YoScreen, YoStackParamList } from '../features/profile/YoScreen';
 
 const Stack = createNativeStackNavigator();
+const YoStack = createNativeStackNavigator<YoStackParamList>();
 const Tab = createBottomTabNavigator();
 
-// ── Tab items config ──
-const TAB_ITEMS = [
-  { key: 'AgendaTab', label: 'Agenda', icon: 'calendar-outline' },
-  { key: 'TasksTab', label: 'Mi Plan', icon: 'leaf-outline' },
-  { key: 'HealthTab', label: 'Salud', icon: 'heart-outline' },
-  { key: 'CoachTab', label: 'Coach', icon: 'chatbubble-ellipses-outline' },
-  { key: 'AnalyticsTab', label: 'Analítica', icon: 'bar-chart-outline' },
-];
+type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
-// ── Responsive scaler ──
-const rs = (base: number, w: number) => {
-  const factor = 1 + (w / 375 - 1) * 0.3;
-  return Math.round(base * Math.min(Math.max(factor, 0.85), 1.12));
+// ── Pestañas (spec UX 4: 4 fijas, 80 px cada una a 320 px) ──
+const TAB_ITEMS: Record<string, { label: string; icon: IoniconName; iconActive: IoniconName; a11y: string }> = {
+  HoyTab: { label: 'Hoy', icon: 'today-outline', iconActive: 'today', a11y: 'Hoy, tu agenda del día' },
+  HabitosTab: { label: 'Hábitos', icon: 'leaf-outline', iconActive: 'leaf', a11y: 'Hábitos' },
+  CoachTab: { label: 'Coach', icon: 'chatbubble-ellipses-outline', iconActive: 'chatbubble-ellipses', a11y: 'Coach IA' },
+  YoTab: { label: 'Yo', icon: 'person-circle-outline', iconActive: 'person-circle', a11y: 'Yo: perfil, salud y ajustes' },
 };
 
-// ── Single tab item with animation ──
-function CarouselTabItem({
-  item,
-  focused,
-  onPress,
-  screenWidth,
-}: {
-  item: (typeof TAB_ITEMS)[0];
-  focused: boolean;
-  onPress: () => void;
-  screenWidth: number;
-}) {
-  const { colors } = useTheme();
-  const scaleAnim = useRef(new Animated.Value(focused ? 1 : 0)).current;
-  const bubbleAnim = useRef(new Animated.Value(focused ? 1 : 0)).current;
-
-  useEffect(() => {
-    Animated.parallel([
-      Animated.spring(scaleAnim, {
-        toValue: focused ? 1 : 0,
-        friction: 6,
-        tension: 120,
-        useNativeDriver: true,
-      }),
-      Animated.timing(bubbleAnim, {
-        toValue: focused ? 1 : 0,
-        duration: 250,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  }, [focused]);
-
-  const iconScale = scaleAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [1, 1.15],
-  });
-
-  const bubbleScale = bubbleAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 1],
-  });
-
-  const bubbleOpacity = bubbleAnim.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [0, 0.5, 1],
-  });
-
-  // Each item takes ~1/5 of the screen but with some padding
-  const itemWidth = Math.max(rs(68, screenWidth), screenWidth / 5.5);
-
-  return (
-    <TouchableOpacity
-      onPress={onPress}
-      activeOpacity={0.7}
-      style={{
-        width: itemWidth,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: rs(8, screenWidth),
-      }}
-    >
-      {/* Animated bubble behind icon */}
-      <View style={{ width: rs(48, screenWidth), height: rs(48, screenWidth), justifyContent: 'center', alignItems: 'center' }}>
-        <Animated.View
-          style={{
-            position: 'absolute',
-            width: rs(48, screenWidth),
-            height: rs(48, screenWidth),
-            borderRadius: rs(24, screenWidth),
-            backgroundColor: colors.brand.primarySoft,
-            transform: [{ scale: bubbleScale }],
-            opacity: bubbleOpacity,
-          }}
-        />
-        <Animated.Text
-          style={{
-            transform: [{ scale: iconScale }],
-          }}
-        >
-          <Ionicons
-            name={item.icon as React.ComponentProps<typeof Ionicons>['name']}
-            size={focused ? rs(24, screenWidth) : rs(20, screenWidth)}
-            color={focused ? colors.brand.primary : colors.text.tertiary}
-          />
-        </Animated.Text>
-      </View>
-
-      {/* Label */}
-      <Text
-        style={{
-          fontSize: rs(10, screenWidth),
-          fontWeight: focused ? '700' : '400',
-          color: focused ? colors.brand.primary : colors.text.tertiary,
-          marginTop: rs(2, screenWidth),
-        }}
-        numberOfLines={1}
-      >
-        {item.label}
-      </Text>
-
-      {/* Active dot indicator */}
-      <View
-        style={{
-          width: focused ? rs(5, screenWidth) : 0,
-          height: focused ? rs(5, screenWidth) : 0,
-          borderRadius: rs(3, screenWidth),
-          backgroundColor: colors.brand.primary,
-          marginTop: rs(3, screenWidth),
-        }}
-      />
-    </TouchableOpacity>
-  );
-}
-
-// ── Custom Tab Bar (carousel) ──
-function CarouselTabBar({ state, descriptors, navigation }: any) {
-  const { colors } = useTheme();
-  const { width } = useWindowDimensions();
-  const scrollRef = useRef<ScrollView>(null);
-
-  // Auto-scroll to keep selected tab visible
-  useEffect(() => {
-    const itemWidth = Math.max(rs(68, width), width / 5.5);
-    const scrollX = state.index * itemWidth - width / 2 + itemWidth / 2;
-    scrollRef.current?.scrollTo({ x: Math.max(0, scrollX), animated: true });
-  }, [state.index, width]);
+function FixedTabBar({ state, navigation }: BottomTabBarProps) {
+  const { colors, typography } = useTheme();
+  const insets = useSafeAreaInsets();
 
   return (
     <View
+      accessibilityRole="tablist"
       style={{
+        flexDirection: 'row',
         backgroundColor: colors.bg.surface1,
-        borderTopWidth: 0.5,
+        borderTopWidth: 1,
         borderTopColor: colors.border.subtle,
-        paddingBottom: Platform.OS === 'ios' ? rs(20, width) : rs(6, width),
-        elevation: 12,
-        shadowColor: 'rgba(0,0,0,1)',
-        shadowOffset: { width: 0, height: -4 },
-        shadowOpacity: 0.06,
-        shadowRadius: 8,
+        paddingBottom: Math.max(insets.bottom, 8),
       }}
     >
-      <ScrollView
-        ref={scrollRef}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        bounces
-        contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: TAB_ITEMS.length <= 5 ? 'space-evenly' : 'flex-start',
-          paddingHorizontal: TAB_ITEMS.length > 5 ? rs(8, width) : 0,
-        }}
-      >
-        {state.routes.map((route: any, index: number) => {
-          const tabItem = TAB_ITEMS.find((t) => t.key === route.name) || TAB_ITEMS[index];
-          const isFocused = state.index === index;
+      {state.routes.map((route, index) => {
+        const item = TAB_ITEMS[route.name];
+        const focused = state.index === index;
+        const color = focused ? colors.brand.primary : colors.text.tertiary;
 
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: route.key,
-              canPreventDefault: true,
-            });
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(route.name);
-            }
-          };
+        const onPress = () => {
+          const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!focused && !event.defaultPrevented) {
+            navigation.navigate(route.name);
+          }
+        };
 
-          return (
-            <CarouselTabItem
-              key={route.key}
-              item={tabItem}
-              focused={isFocused}
-              onPress={onPress}
-              screenWidth={width}
-            />
-          );
-        })}
-      </ScrollView>
+        return (
+          <Pressable
+            key={route.key}
+            onPress={onPress}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: focused }}
+            accessibilityLabel={item?.a11y ?? route.name}
+            style={{ flex: 1, height: 56, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <View
+              style={{
+                width: 56,
+                height: 32,
+                borderRadius: 16,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: focused ? colors.brand.primarySoft : 'transparent',
+              }}
+            >
+              <Ionicons name={focused ? item.iconActive : item.icon} size={24} color={color} />
+            </View>
+            <Text
+              style={[typography.label, { color, marginTop: 2 }]}
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+            >
+              {item?.label ?? route.name}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
 
-// ── Tab Navigator ──
+const useStackHeaderOptions = (): NativeStackNavigationOptions => {
+  const { colors } = useTheme();
+  return useMemo(
+    () => ({
+      headerShown: true,
+      headerBackTitle: 'Atrás',
+      headerTintColor: colors.brand.primary,
+      headerStyle: { backgroundColor: colors.bg.surface1 },
+      headerTitleStyle: { fontWeight: '600', color: colors.text.primary },
+      contentStyle: { backgroundColor: colors.bg.base },
+    }),
+    [colors]
+  );
+};
+
+// ── Stack de "Yo" ──
+function YoNavigator() {
+  const headerOptions = useStackHeaderOptions();
+  return (
+    <YoStack.Navigator screenOptions={headerOptions}>
+      <YoStack.Screen name="YoHome" component={YoScreen} options={{ headerShown: false }} />
+      <YoStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Editar perfil' }} />
+      <YoStack.Screen name="Health" component={Health} options={{ title: 'Salud' }} />
+      <YoStack.Screen name="Analytics" component={AnalyticsScreen} options={{ title: 'Analítica' }} />
+      <YoStack.Screen name="Audit" component={Audit} options={{ title: 'Auditoría de distracciones' }} />
+      <YoStack.Screen name="UniversitySchedule" component={UniversityScheduleScreen} options={{ title: 'Universidad' }} />
+    </YoStack.Navigator>
+  );
+}
+
+// ── Tabs ──
 function TabNavigator() {
   return (
-    <Tab.Navigator
-      tabBar={(props) => <CarouselTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
-    >
-      <Tab.Screen name="AgendaTab" component={Home} />
-      <Tab.Screen name="TasksTab" component={Tasks} />
-      <Tab.Screen name="HealthTab" component={Health} />
+    <Tab.Navigator tabBar={(props) => <FixedTabBar {...props} />} screenOptions={{ headerShown: false }}>
+      <Tab.Screen name="HoyTab" component={Home} />
+      <Tab.Screen name="HabitosTab" component={Tasks} />
       <Tab.Screen name="CoachTab" component={Coach} />
-      <Tab.Screen name="AnalyticsTab" component={AnalyticsScreen} />
+      <Tab.Screen name="YoTab" component={YoNavigator} />
     </Tab.Navigator>
   );
 }
 
 export default function AppNavigator() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const headerOptions = useStackHeaderOptions();
+
+  // Tema de navegación alineado con los tokens (fondos, cabeceras nativas, bordes)
+  const navTheme = useMemo<Theme>(() => {
+    const base = isDark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: colors.brand.primary,
+        background: colors.bg.base,
+        card: colors.bg.surface1,
+        text: colors.text.primary,
+        border: colors.border.subtle,
+        notification: colors.danger.DEFAULT,
+      },
+    };
+  }, [colors, isDark]);
 
   return (
-    <NavigationContainer>
+    <NavigationContainer theme={navTheme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Root" component={TabNavigator} />
-        <Stack.Screen 
-          name="UniversitySchedule" 
-          component={UniversityScheduleScreen}
-          options={{
-            headerShown: true,
-            headerTitle: 'Universidad',
-            headerBackTitle: 'Atrás',
-            headerTintColor: colors.brand.primary,
-            headerStyle: {
-              backgroundColor: colors.bg.surface1,
-            },
-            headerTitleStyle: {
-              fontWeight: '600',
-            },
-          }}
-        />
+        {/* Acceso directo desde "Hoy" (también está dentro de Yo) */}
         <Stack.Screen
-          name="Profile"
-          component={ProfileScreen}
-          options={{
-            headerShown: true,
-            headerTitle: 'Perfil y ajustes',
-            headerBackTitle: 'Atrás',
-            headerTintColor: colors.brand.primary,
-            headerStyle: { backgroundColor: colors.bg.surface1 },
-            headerTitleStyle: { fontWeight: '600', color: colors.text.primary },
-          }}
+          name="UniversitySchedule"
+          component={UniversityScheduleScreen}
+          options={{ ...headerOptions, title: 'Universidad' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

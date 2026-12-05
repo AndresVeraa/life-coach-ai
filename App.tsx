@@ -1,5 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { View, Text, StyleSheet, ActivityIndicator, AppState, AppStateStatus } from 'react-native';
+import { AppState, AppStateStatus } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { ThemeProvider, useTheme } from './src/theme/ThemeContext';
+import { AppSplash, AppErrorView } from './src/shared/ui/AppSplash';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { validateAppConfig, getConfig, isEASBuild } from './src/utils/configValidator';
@@ -43,12 +46,12 @@ class StartupErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorIcon}>⚠️</Text>
-          <Text style={styles.errorTitle}>La app encontró un error</Text>
-          <Text style={styles.errorMessage}>{this.state.errorMessage}</Text>
-          <Text style={styles.errorHelp}>Reabre la app. Si persiste, reinstala esta build.</Text>
-        </View>
+        <AppErrorView
+          title="La app encontró un error"
+          message={this.state.errorMessage}
+          hint="Si persiste, cierra y vuelve a abrir la app."
+          onRetry={() => this.setState({ hasError: false, errorMessage: null })}
+        />
       );
     }
 
@@ -214,95 +217,39 @@ export default function App() {
     }
   };
 
-  // Mostrar loading mientras se verifica config
+  // Un único splash con el tema (el de auth lo continúa en RootNavigator)
+  let content: React.ReactNode;
   if (configStatus.checking) {
-    return (
-      <SafeAreaProvider>
-        <View style={styles.container}>
-          <ActivityIndicator size="large" color="#4F46E5" />
-          <Text style={styles.loadingText}>Verificando configuración...</Text>
-        </View>
-      </SafeAreaProvider>
+    content = <AppSplash />;
+  } else if (!configStatus.isValid && configStatus.errorMessage) {
+    // Error de configuración (solo en desarrollo local)
+    content = (
+      <AppErrorView
+        title="Error de configuración"
+        message={configStatus.errorMessage}
+        hint="Revisa tu archivo .env (ver .env.example) y reinicia el servidor de Expo."
+      />
     );
-  }
-
-  // Mostrar error si la configuración es inválida (solo en desarrollo local)
-  if (!configStatus.isValid && configStatus.errorMessage) {
-    return (
-      <SafeAreaProvider>
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorIcon}>⚠️</Text>
-          <Text style={styles.errorTitle}>Error de Configuración</Text>
-          <Text style={styles.errorMessage}>{configStatus.errorMessage}</Text>
-          <Text style={styles.errorHelp}>
-            Por favor verifica tu archivo .env y asegúrate de que todas las variables requeridas estén configuradas.
-          </Text>
-          <Text style={styles.errorHint}>
-            Consulta .env.example para ver las variables necesarias.
-          </Text>
-        </View>
-      </SafeAreaProvider>
-    );
-  }
-
-  // Renderizar app normal si config es válida
-  return (
-    <SafeAreaProvider>
+  } else {
+    content = (
       <StartupErrorBoundary>
         <RootNavigator />
       </StartupErrorBoundary>
+    );
+  }
+
+  return (
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <ThemedStatusBar />
+        {content}
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#f9fafb',
-  },
-  loadingText: {
-    marginTop: 16,
-    fontSize: 16,
-    color: '#6b7280',
-  },
-  errorContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#fef2f2',
-    padding: 24,
-  },
-  errorIcon: {
-    fontSize: 64,
-    marginBottom: 16,
-  },
-  errorTitle: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: '#991b1b',
-    marginBottom: 16,
-  },
-  errorMessage: {
-    fontSize: 14,
-    color: '#dc2626',
-    textAlign: 'center',
-    fontFamily: 'monospace',
-    backgroundColor: '#fee2e2',
-    padding: 16,
-    borderRadius: 8,
-    marginBottom: 16,
-  },
-  errorHelp: {
-    fontSize: 14,
-    color: '#7f1d1d',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  errorHint: {
-    fontSize: 12,
-    color: '#9ca3af',
-    textAlign: 'center',
-  },
-});
+/** Barra de estado según el tema activo */
+const ThemedStatusBar = () => {
+  const { isDark } = useTheme();
+  return <StatusBar style={isDark ? 'light' : 'dark'} />;
+};
