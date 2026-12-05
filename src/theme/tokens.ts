@@ -104,6 +104,7 @@ export const darkColors = {
   warningSoft: 'rgba(251, 191, 36, 0.15)', // warning.soft
   white: '#FFFFFF',
   blue: '#818CF8',            // brand.primary
+  shadow: '#000000',
 } as const;
 
 // Tipo de paleta sin literales: permite que darkColors y lightColors compartan tipo
@@ -181,6 +182,7 @@ export const lightColors = {
   warningSoft: 'rgba(245, 158, 11, 0.12)', // warning.soft
   white: '#FFFFFF',
   blue: '#4F46E5',            // brand.primary
+  shadow: '#000000',
 } as const;
 
 // ── Tokens de diseño ───────────────────────────────────────

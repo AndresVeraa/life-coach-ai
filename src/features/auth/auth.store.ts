@@ -56,6 +56,8 @@ interface AuthState {
   // Métodos de token
   getAccessToken: () => Promise<string | null>;
   refreshSessionIfNeeded: () => Promise<boolean>;
+  /** Entrar con el usuario y tokens guardados sin validar en el servidor (sin conexión). */
+  continueOffline: () => boolean;
   isTokenExpiringSoon: (thresholdMinutes?: number) => boolean;
 }
 
@@ -76,6 +78,15 @@ const runHooks = async (hooks: LogoutHook[]) => {
   for (const fn of hooks) {
     try { await fn(); } catch (err) { console.error('[Auth] Error en hook de logout:', err); }
   }
+};
+
+/** Error de red (sin conexión / servidor inalcanzable), distinto de un token rechazado */
+const isNetworkError = (error: unknown): boolean => {
+  const e = error as { name?: string; message?: string; status?: number } | null;
+  if (!e) return false;
+  if (e.name === 'AuthRetryableFetchError') return true;
+  if (e.status === 0) return true;
+  return /network|fetch|timeout|failed to connect/i.test(e.message ?? '');
 };
 
 // ============================================
@@ -428,6 +439,16 @@ export const useAuthStore = create<AuthState>()(
       /**
        * Inicializar store - verificar sesión existente
        */
+      continueOffline: () => {
+        const { user, tokens } = get();
+        if (!user || !tokens) return false;
+        set({ user, isAuthenticated: true, isLoading: false, error: null });
+        if (getConfig().env.DEBUG_MODE) {
+          console.log('[Auth] Entrando sin conexión con la sesión guardada');
+        }
+        return true;
+      },
+
       initialize: async () => {
         const config = getConfig();
         const INIT_TIMEOUT_MS = 8000;
@@ -436,8 +457,11 @@ export const useAuthStore = create<AuthState>()(
         // (ej: SecureStore bloqueado, Supabase sin respuesta), forzar isLoading: false
         const timeoutHandle = setTimeout(() => {
           if (get().isLoading) {
-            console.warn('[Auth] Timeout de inicialización — forzando isLoading: false');
-            set({ isLoading: false, isAuthenticated: false });
+            // Sin respuesta del servidor: si hay sesión guardada, entrar con datos locales
+            console.warn('[Auth] Timeout de inicialización — intentando modo sin conexión');
+            if (!get().continueOffline()) {
+              set({ isLoading: false, isAuthenticated: false });
+            }
           }
         }, INIT_TIMEOUT_MS);
 
@@ -447,6 +471,12 @@ export const useAuthStore = create<AuthState>()(
           if (config.env.DEBUG_MODE) {
             console.log('[Auth] Inicializando...');
           }
+
+          // El usuario persistido (AsyncStorage) se necesita para el modo sin conexión
+          await new Promise<void>((resolve) => {
+            if (useAuthStore.persist.hasHydrated()) return resolve();
+            const unsub = useAuthStore.persist.onFinishHydration(() => { unsub(); resolve(); });
+          });
 
           // Primero intentar cargar tokens desde SecureStore
           const storedTokens = await loadTokensFromSecureStore();
@@ -462,11 +492,21 @@ export const useAuthStore = create<AuthState>()(
             // Verificar si los tokens son válidos refrescando
             const isValid = await get().refreshSessionIfNeeded();
 
+            // Refresh falló pero los tokens siguen (error de red, no rechazo): modo sin conexión
+            if (!isValid && get().tokens && get().continueOffline()) {
+              return;
+            }
+
             if (isValid && get().tokens) {
               const supabase = getSupabaseClient({ accessToken: get().tokens!.access_token });
               
               // Cargar perfil del usuario
-              const { data: { user: authUser } } = await supabase.auth.getUser();
+              const { data: { user: authUser }, error: userError } = await supabase.auth.getUser();
+
+              // Sin red: entrar con el usuario guardado; solo se cierra sesión si el servidor rechaza el token
+              if (!authUser && isNetworkError(userError) && get().continueOffline()) {
+                return;
+              }
               
               if (authUser) {
                 const { data: profile } = await supabase
@@ -502,6 +542,9 @@ export const useAuthStore = create<AuthState>()(
         } catch (err) {
           const message = err instanceof AuthError ? err.message : 'Error inicializando sesión';
           console.error('[Auth] Initialize error:', message);
+          if (isNetworkError(err) && get().continueOffline()) {
+            return;
+          }
           set({ error: message, user: null, session: null, tokens: null, isAuthenticated: false });
         } finally {
           clearTimeout(timeoutHandle);

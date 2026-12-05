@@ -56,21 +56,16 @@ const RootNavigatorContent = () => {
     initialize();
   }, [initialize]);
 
-  // Válvula de seguridad: si después de 10s seguimos en loading, forzar avance
-  useEffect(() => {
-    if (!isLoading) return;
-    const timer = setTimeout(() => {
-      const currentState = useAuthStore.getState();
-      if (currentState.isLoading) {
-        console.warn('[RootNavigator] Safety timeout — forzando avance desde splash');
-        useAuthStore.setState({ isLoading: false, isAuthenticated: false });
-      }
-    }, 10000);
-    return () => clearTimeout(timer);
-  }, [isLoading]);
+  // Sin válvula que cierre sesión: a los 10 s el splash ofrece "Seguir sin conexión"
+  const continueOffline = () => {
+    if (!useAuthStore.getState().continueOffline()) {
+      // No hay sesión guardada: ir al inicio de sesión
+      useAuthStore.setState({ isLoading: false, isAuthenticated: false });
+    }
+  };
 
   if (isLoading) {
-    return <AppSplash onRetry={() => initialize()} />;
+    return <AppSplash onRetry={() => initialize()} onContinueOffline={continueOffline} />;
   }
 
   if (!isAuthenticated) {

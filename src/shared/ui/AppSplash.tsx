@@ -5,16 +5,23 @@ import { useTheme } from '@/theme/ThemeContext';
 interface AppSplashProps {
   /** Si se pasa, a los 4 s aparece "Reintentar" */
   onRetry?: () => void;
+  /** Si se pasa, a los 10 s aparece "Seguir sin conexión" */
+  onContinueOffline?: () => void;
 }
 
 /** Splash único de arranque (spec UX B3): marca + "Preparando tu día…", con reintento si tarda. */
-export const AppSplash = ({ onRetry }: AppSplashProps) => {
+export const AppSplash = ({ onRetry, onContinueOffline }: AppSplashProps) => {
   const { colors, typography } = useTheme();
   const [slow, setSlow] = useState(false);
+  const [verySlow, setVerySlow] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), 4000);
-    return () => clearTimeout(timer);
+    const t1 = setTimeout(() => setSlow(true), 4000);
+    const t2 = setTimeout(() => setVerySlow(true), 10000);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
   }, []);
 
   return (
@@ -39,6 +46,15 @@ export const AppSplash = ({ onRetry }: AppSplashProps) => {
               style={({ pressed }) => [styles.button, { borderColor: colors.brand.primary, opacity: pressed ? 0.8 : 1 }]}
             >
               <Text style={[typography.bodyStrong, { color: colors.brand.primary }]}>Reintentar</Text>
+            </Pressable>
+          )}
+          {verySlow && onContinueOffline && (
+            <Pressable
+              onPress={onContinueOffline}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.button, { borderColor: colors.border.strong, opacity: pressed ? 0.8 : 1 }]}
+            >
+              <Text style={[typography.bodyStrong, { color: colors.text.primary }]}>Seguir sin conexión</Text>
             </Pressable>
           )}
         </View>
