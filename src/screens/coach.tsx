@@ -14,6 +14,7 @@ import MarkdownMessage from '@/components/ui/MarkdownMessage';
 import { useCoachStore, ActionResult, CoachMessageItem } from '@/features/coach/coach.store';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
+import { useIsOffline } from '@/shared/network/connectivity.store';
 
 // ── Quick suggestions ──
 const QUICK_PROMPTS = [
@@ -64,6 +65,8 @@ export default function Coach() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const [input, setInput] = useState('');
+  const offline = useIsOffline();
+  const blocked = isLoading || offline;
   const flatListRef = useRef<FlatList>(null);
 
   useEffect(() => {
@@ -73,14 +76,14 @@ export default function Coach() {
   }, [messages.length]);
 
   const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || blocked) return;
     const msg = input.trim();
     setInput('');
     await askCoach(msg);
   };
 
   const handleQuick = async (text: string) => {
-    if (isLoading) return;
+    if (blocked) return;
     setInput('');
     await askCoach(text);
   };
@@ -129,7 +132,7 @@ export default function Coach() {
               {item.retryText ? (
                 <TouchableOpacity
                   onPress={() => retryMessage(item.id)}
-                  disabled={isLoading}
+                  disabled={blocked}
                   accessibilityRole="button"
                   accessibilityLabel="Reintentar mensaje"
                   style={{
@@ -356,22 +359,22 @@ export default function Coach() {
               maxHeight: 100,
               color: colors.text.primary,
             }}
-            placeholder="Dime qué necesitas..."
+            placeholder={offline ? 'El Coach necesita conexión' : 'Dime qué necesitas...'}
             placeholderTextColor={colors.text.tertiary}
             value={input}
             onChangeText={setInput}
             multiline
-            editable={!isLoading}
+            editable={!blocked}
             onSubmitEditing={handleSend}
             blurOnSubmit={false}
           />
           <TouchableOpacity
             onPress={handleSend}
-            disabled={isLoading || !input.trim()}
+            disabled={blocked || !input.trim()}
             accessibilityRole="button"
             accessibilityLabel="Enviar mensaje"
             style={{
-              backgroundColor: isLoading || !input.trim() ? colors.bg.surface3 : colors.brand.primary,
+              backgroundColor: blocked || !input.trim() ? colors.bg.surface3 : colors.brand.primary,
               width: 48,
               height: 48,
               borderRadius: 24,
@@ -379,7 +382,7 @@ export default function Coach() {
               alignItems: 'center',
             }}
           >
-            <Text style={{ color: isLoading || !input.trim() ? colors.text.tertiary : colors.on.brand, fontSize: 18, fontWeight: '700' }}>↑</Text>
+            <Text style={{ color: blocked || !input.trim() ? colors.text.tertiary : colors.on.brand, fontSize: 18, fontWeight: '700' }}>↑</Text>
           </TouchableOpacity>
         </View>
       </View>

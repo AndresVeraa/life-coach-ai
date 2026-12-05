@@ -7,6 +7,7 @@ import { LoginScreen } from '@/features/auth/screens/LoginScreen';
 import { SignupScreen } from '@/features/auth/screens/SignupScreen';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { AppSplash } from '@/shared/ui/AppSplash';
+import { OfflineBannerLayout } from '@/shared/ui/OfflineBanner';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -72,6 +73,11 @@ const RootNavigatorContent = () => {
     return <AuthNavigator />;
   }
 
-  return <AppNavigator />;
+  // La banda sin conexión solo existe con sesión (R30)
+  return (
+    <OfflineBannerLayout>
+      <AppNavigator />
+    </OfflineBannerLayout>
+  );
 };
 
