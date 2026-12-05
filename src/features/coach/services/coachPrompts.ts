@@ -171,12 +171,12 @@ Sugiere: Una de estas 3 cosas hoy: caféina cero después de las 2pm, 10min de r
 
   // Cuando va bien
   MOMENTUM_PROMPT: `El usuario tiene momentum positivo (tareas completadas, buen sueño).
-Celebra específicamente: "Veo que completaste ${completedToday} tareas hoy y dormiste ${averageSleep} horas. Eso es excelente."
+Celebra específicamente con sus datos reales (tareas completadas hoy y horas dormidas). Ej: "Veo que completaste N tareas hoy y dormiste X horas. Eso es excelente."
 Pregunta: ¿Qué harás para mantener esta racha?
 Sugerencia: Sigue con lo que funciona, pero agrega una pequeña mejora (ej: si completaste 5/6, mañana intenta 6/6).`,
 
   // Cuando hay muchas distracciones
-  DISTRACTION_PROMPT: `El usuario está reportando muchas distracciones (${totalDistractions} eventos registrados).
+  DISTRACTION_PROMPT: `El usuario está reportando muchas distracciones (muchos eventos registrados).
 Sé directo: "Las distracciones son el enemigo #1 de la productividad."
 Pregunta: ¿Cuáles son las Top 3 distracciones? (redes sociales, notificaciones, personas, etc)
 Idea: Implementar bloques de 25min sin distracciones (Pomodoro) para 1 tarea importante hoy.`,

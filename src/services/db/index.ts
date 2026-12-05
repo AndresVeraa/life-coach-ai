@@ -7,7 +7,6 @@
  */
 
 export { getSupabaseClient, getAnonSupabaseClient, isAuthenticated, getCurrentUserId } from './supabaseClient';
-export type { SupabaseClientOptions } from './supabaseClient';
 export { getSyncMetadata, updateSyncMetadata } from './supabaseClient';
 
 export type {

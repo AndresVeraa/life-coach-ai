@@ -363,7 +363,14 @@ async function scheduleReminderForTask(task: Task): Promise<void> {
 
   if (triggerDate > new Date()) {
     const categoryConfig = CATEGORY_CONFIG[task.category];
-    const body = `${categoryConfig?.icon || '📋'} ${task.title}`;
-    await scheduleTaskReminder(task.id, task.title, body, triggerDate);
+    await scheduleTaskReminder({
+      id: task.id,
+      title: `${categoryConfig?.icon || '📋'} ${task.title}`,
+      reminderTime: task.reminderTime,
+      completed: task.completed,
+      frequency: task.frequency,
+      repeatDays: task.repeatDays,
+      triggerDate: task.frequency === 'once' ? triggerDate : undefined,
+    });
   }
 }

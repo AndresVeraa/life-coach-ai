@@ -26,6 +26,8 @@ export interface NotifiableTask {
   completed: boolean;
   frequency?: 'once' | 'daily' | 'custom';
   repeatDays?: number[];
+  /** Fecha exacta para tareas de una sola vez con día agendado */
+  triggerDate?: Date;
 }
 
 interface TaskNotificationMap {
@@ -103,20 +105,23 @@ const calculateNextTrigger = (
 
   switch (task.frequency) {
     case 'once': {
+      if (task.triggerDate) {
+        return task.triggerDate > new Date() ? { type: 'date', date: task.triggerDate } : null;
+      }
       const triggerDate = parseTimeToDate(task.reminderTime);
       if (triggerDate <= new Date()) {
         triggerDate.setDate(triggerDate.getDate() + 1);
       }
-      return { date: triggerDate };
+      return { type: 'date', date: triggerDate };
     }
 
     case 'daily': {
-      return { hour: hours, minute: minutes, repeats: true };
+      return { type: 'daily', hour: hours, minute: minutes };
     }
 
     case 'custom': {
       if (!task.repeatDays || task.repeatDays.length === 0) {
-        return { hour: hours, minute: minutes, repeats: true };
+        return { type: 'daily', hour: hours, minute: minutes };
       }
 
       const now = new Date();
@@ -142,7 +147,7 @@ const calculateNextTrigger = (
       nextDate.setDate(nextDate.getDate() + daysUntilNext);
       nextDate.setHours(hours, minutes, 0, 0);
 
-      return { date: nextDate };
+      return { type: 'date', date: nextDate };
     }
 
     default:
@@ -294,7 +299,7 @@ export const cancelTaskReminder = async (taskId: string): Promise<void> => {
 /**
  * Programar tip diario del coach a las 9:00 AM.
  */
-export const scheduleDailyCoachTip = async (): Promise<void> => {
+export const scheduleDailyCoachTip = async (hour = 9, minute = 0): Promise<void> => {
   const config = getConfig();
 
   try {
@@ -304,7 +309,9 @@ export const scheduleDailyCoachTip = async (): Promise<void> => {
     }
 
     const scheduled = await SafeNotifications.getAllScheduledNotificationsAsync();
-    const existingTip = scheduled.find((n) => n.request?.content?.data?.type === 'daily_coach_tip');
+    // getAllScheduledNotificationsAsync devuelve NotificationRequest[] (sin .request).
+    // Antes se leía n.request y nunca encontraba el tip: se duplicaba en cada arranque.
+    const existingTip = scheduled.find((n) => n.content?.data?.type === 'daily_coach_tip');
 
     if (existingTip) {
       if (config.env.DEBUG_MODE) {
@@ -321,7 +328,8 @@ export const scheduleDailyCoachTip = async (): Promise<void> => {
         sound: 'default',
         ...(Platform.OS === 'android' && { channelId: NOTIFICATION_CHANNEL_ID }),
       },
-      trigger: { hour: 9, minute: 0, repeats: true },
+      // expo-notifications (SDK 52+) exige `type` en el trigger; sin él lanza TypeError
+      trigger: { type: 'daily', hour, minute },
     });
 
     await AsyncStorage.setItem(STORAGE_KEYS.DAILY_TIP_SCHEDULED, notificationId);
@@ -385,7 +393,7 @@ export const arePermissionsGranted = async (): Promise<boolean> => {
 /**
  * Obtener todas las notificaciones programadas.
  */
-export const getAllScheduledNotifications = async (): Promise<SafeNotifications.Notification[]> => {
+export const getAllScheduledNotifications = async (): Promise<SafeNotifications.NotificationRequest[]> => {
   try {
     return await SafeNotifications.getAllScheduledNotificationsAsync();
   } catch {

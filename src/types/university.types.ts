@@ -46,6 +46,7 @@ export interface ClassSession {
   startTime: string;        // "08:00"
   endTime: string;          // "10:00"
   location?: string;
+  classroom?: string;       // Aula, ej: "A-301"
 }
 
 export interface Subject {
@@ -131,7 +132,7 @@ export interface WeeklyStudySummary {
 // ============================================
 
 export const ACADEMIC_CALENDAR_2026_1 = {
-  sempicoesterStart: '2026-03-02',
+  semesterStart: '2026-03-02',
   semesterEnd: '2026-06-27',
   totalWeeks: 16,
   

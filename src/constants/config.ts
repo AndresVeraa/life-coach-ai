@@ -15,7 +15,7 @@ export const isEASBuild = (): boolean => {
   // y eso haría que Expo Go parezca un EAS build aunque no lo sea.
   return (
     Constants.executionEnvironment === 'storeClient' ||
-    (Constants.appOwnership ?? '') === 'standalone'
+    (Constants.appOwnership as string | null | undefined) === 'standalone'
   );
 };
 

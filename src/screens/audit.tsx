@@ -213,9 +213,9 @@ export default function Audit() {
               <Text style={[styles.miniStatValue, { color: colors.danger.DEFAULT }]}>{formatMinutes(stats.lostTime)}</Text>
               <Text style={styles.miniStatLabel}>Perdido</Text>
             </View>
-            <View style={[styles.miniStat, { backgroundColor: colors.blue.soft }]}>
+            <View style={[styles.miniStat, { backgroundColor: colors.brand.primarySoft }]}>
               <Text style={{ fontSize: 14 }}>📊</Text>
-              <Text style={[styles.miniStatValue, { color: colors.blue.DEFAULT }]}>{stats.sessionCount}</Text>
+              <Text style={[styles.miniStatValue, { color: colors.brand.primary }]}>{stats.sessionCount}</Text>
               <Text style={styles.miniStatLabel}>Sesiones</Text>
             </View>
           </View>
@@ -230,7 +230,7 @@ export default function Audit() {
             onPress={() => !timerRunning && setShowFocusPicker(true)}
             style={styles.focusCatBtn}
           >
-            <Text style={{ fontSize: 13, color: colors.blue.DEFAULT, fontWeight: '600' }}>
+            <Text style={{ fontSize: 13, color: colors.brand.primary, fontWeight: '600' }}>
               {FOCUS_CATEGORIES.find((c) => c.label === focusCategory)?.emoji || '📚'} {focusCategory} ▾
             </Text>
           </TouchableOpacity>
@@ -299,7 +299,7 @@ export default function Audit() {
                 <View key={cat} style={styles.radarItem}>
                   <View style={styles.radarLabel}>
                     <Text style={{ fontSize: 16 }}>{config?.emoji || '❓'}</Text>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text, marginLeft: 8, flex: 1 }}>{cat}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text.primary, marginLeft: 8, flex: 1 }}>{cat}</Text>
                     <Text style={{ fontSize: 11, fontWeight: '700', color: colors.danger.DEFAULT }}>{formatMinutes(mins)}</Text>
                   </View>
                   <View style={styles.radarBarBg}>
@@ -330,7 +330,7 @@ export default function Audit() {
                   { backgroundColor: entry.type === 'focus' ? colors.success.DEFAULT : colors.danger.DEFAULT },
                 ]} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text.primary }}>
                     {entry.type === 'focus' ? '🎯' : '💀'} {entry.category}
                   </Text>
                   {entry.note ? (
@@ -464,15 +464,15 @@ export default function Audit() {
                 }}
                 style={[
                   styles.focusPickItem,
-                  focusCategory === cat.label && { backgroundColor: colors.blue.soft },
+                  focusCategory === cat.label && { backgroundColor: colors.brand.primarySoft },
                 ]}
               >
                 <Text style={{ fontSize: 22 }}>{cat.emoji}</Text>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text, marginLeft: 12 }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text.primary, marginLeft: 12 }}>
                   {cat.label}
                 </Text>
                 {focusCategory === cat.label && (
-                  <Text style={{ marginLeft: 'auto', color: colors.blue.DEFAULT, fontWeight: '700' }}>✓</Text>
+                  <Text style={{ marginLeft: 'auto', color: colors.brand.primary, fontWeight: '700' }}>✓</Text>
                 )}
               </TouchableOpacity>
             ))}
@@ -504,7 +504,7 @@ export default function Audit() {
                       { backgroundColor: entry.type === 'focus' ? colors.success.DEFAULT : colors.danger.DEFAULT },
                     ]} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text.primary }}>
                         {entry.type === 'focus' ? '🎯 Enfoque' : '💀 Distracción'}: {entry.category}
                       </Text>
                       <Text style={{ fontSize: 10, color: colors.text.secondary }}>
@@ -618,7 +618,7 @@ const styles = StyleSheet.create({
   // Focus timer
   focusCatBtn: {
     paddingHorizontal: 14, paddingVertical: 6,
-    backgroundColor: colors.blue.soft, borderRadius: 20, marginBottom: 12,
+    backgroundColor: colors.brand.primarySoft, borderRadius: 20, marginBottom: 12,
   },
   timerCircle: {
     width: 120, height: 120, borderRadius: 60,
@@ -628,7 +628,7 @@ const styles = StyleSheet.create({
   timerText: { fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
 
   startBtn: {
-    backgroundColor: colors.blue.DEFAULT,
+    backgroundColor: colors.brand.primary,
     paddingHorizontal: 30, paddingVertical: 12,
     borderRadius: 12,
   },

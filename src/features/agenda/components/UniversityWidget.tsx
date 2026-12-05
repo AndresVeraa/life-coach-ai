@@ -92,11 +92,11 @@ export const UniversityWidget = () => {
         {daysUntilNextEval > 0 && daysUntilNextEval <= 14 && (
           <View style={[
             styles.evalBadge,
-            { backgroundColor: daysUntilNextEval <= 7 ? colors.brand.warningSoft : colors.brand.primarySoft }
+            { backgroundColor: daysUntilNextEval <= 7 ? colors.warningSoft : colors.brand.primarySoft }
           ]}>
             <Text style={[
               styles.evalText,
-              { color: daysUntilNextEval <= 7 ? colors.brand.warning : colors.brand.primary }
+              { color: daysUntilNextEval <= 7 ? colors.warning.DEFAULT : colors.brand.primary }
             ]}>
               ⚠️ {daysUntilNextEval}d para exámenes
             </Text>

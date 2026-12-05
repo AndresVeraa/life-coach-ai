@@ -267,11 +267,11 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
           <Text style={[styles.totalLabel, { color: T.colors.primary }]}>Créditos</Text>
           <Text style={[styles.totalValue, { color: T.colors.primary }]}>{totalCredits}</Text>
         </View>
-        <View style={[styles.totalCard, { backgroundColor: colors.brand.healthSoft }]}>
+        <View style={[styles.totalCard, { backgroundColor: colors.healthSoft }]}>
           <Text style={[styles.totalLabel, { color: T.colors.secondary }]}>Clase/sem</Text>
           <Text style={[styles.totalValue, { color: T.colors.secondary }]}>{totalClassHours}h</Text>
         </View>
-        <View style={[styles.totalCard, { backgroundColor: colors.brand.warningSoft }]}>
+        <View style={[styles.totalCard, { backgroundColor: colors.warningSoft }]}>
           <Text style={[styles.totalLabel, { color: T.colors.success }]}>Estudio/sem</Text>
           <Text style={[styles.totalValue, { color: T.colors.success }]}>{totalStudyHours}h</Text>
         </View>

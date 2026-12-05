@@ -178,8 +178,8 @@ export const useUniversityStore = create<UniversityState>()(
         events.push({
           id: generateId(),
           title: '🎓 Inicio de Clases 2026-1',
-          startDate: calendar.sempicoesterStart,
-          endDate: calendar.sempicoesterStart,
+          startDate: calendar.semesterStart,
+          endDate: calendar.semesterStart,
           type: 'corte',
           cutPeriod: 'corte1',
           color: '#4F46E5',
@@ -335,7 +335,15 @@ export const useUniversityStore = create<UniversityState>()(
           subjects: state.subjects.map(subject => {
             if (subject.id !== id) return subject;
 
-            const updated = { ...subject, ...data };
+            // Las sesiones del formulario no traen id: se los asignamos para no perderlos
+            const { classSessions, ...rest } = data;
+            const updated: Subject = {
+              ...subject,
+              ...rest,
+              ...(classSessions && {
+                classSessions: classSessions.map(session => ({ ...session, id: generateId() })),
+              }),
+            };
             
             // Recalcular horas si cambian créditos u horas de clase
             if (data.credits !== undefined || data.weeklyClassHours !== undefined) {
@@ -603,6 +611,7 @@ export const useUniversityStore = create<UniversityState>()(
               occupiedSlots[date].push({
                 start: timeToMinutes(slot.start),
                 end: timeToMinutes(endTime),
+                source: 'study',
               });
               
               item.hoursAssigned += duration;

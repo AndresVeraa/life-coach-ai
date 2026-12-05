@@ -26,7 +26,7 @@ export const CoachInput = ({ onSend, isLoading = false }: CoachInputProps) => {
         onChangeText={setText}
         editable={!isLoading}
         multiline
-        maxHeight={100}
+        style={{ maxHeight: 100 }}
       />
       <TouchableOpacity
         onPress={handleSend}

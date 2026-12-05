@@ -1,4 +1,4 @@
-import { AuditMetrics, AuditSession } from '@/features/audit/types';
+import { AuditEntry } from '@/features/audit/types';
 import { HealthMetrics } from '@/features/health/types';
 
 /**
@@ -59,12 +59,12 @@ export const patternAnalyzer = {
    * Analizar todos los patrones
    */
   analyzeAll: (
-    auditSessions: AuditSession[],
+    entries: AuditEntry[],
     healthMetrics: HealthMetrics
   ): PatternAnalysis => {
-    const hourPatterns = patternAnalyzer.analyzeHourPatterns(auditSessions);
-    const dayPatterns = patternAnalyzer.analyzeDayPatterns(auditSessions);
-    const correlations = patternAnalyzer.findCorrelations(auditSessions, healthMetrics);
+    const hourPatterns = patternAnalyzer.analyzeHourPatterns(entries);
+    const dayPatterns = patternAnalyzer.analyzeDayPatterns(entries, healthMetrics);
+    const correlations = patternAnalyzer.findCorrelations(entries, healthMetrics);
 
     return {
       hourPatterns,
@@ -89,25 +89,20 @@ export const patternAnalyzer = {
   /**
    * Análisis por hora: Detectar cuándo pierdes más tiempo
    */
-  analyzeHourPatterns: (auditSessions: AuditSession[]): HourPattern[] => {
+  analyzeHourPatterns: (entries: AuditEntry[]): HourPattern[] => {
     const hourData: Record<number, number[]> = {};
 
-    // Inicializar 24 horas
     for (let hour = 0; hour < 24; hour++) {
       hourData[hour] = [];
     }
 
-    // Agrupar distracciones por hora
-    auditSessions.forEach((session) => {
-      session.distractions?.forEach((distraction: { timestamp: number; estimatedMinutes: number }) => {
-        if (distraction.timestamp) {
-          const hour = new Date(distraction.timestamp).getHours();
-          hourData[hour].push(distraction.estimatedMinutes);
-        }
+    entries
+      .filter((e) => e.type === 'distraction' && e.timestamp)
+      .forEach((e) => {
+        const hour = new Date(e.timestamp).getHours();
+        hourData[hour].push(e.durationMinutes);
       });
-    });
 
-    // Calcular estadísticas por hora
     return Object.entries(hourData).map(([hourStr, minutes]) => {
       const hour = parseInt(hourStr);
       const avg = minutes.length > 0 ? minutes.reduce((a, b) => a + b) / minutes.length : 0;
@@ -125,78 +120,46 @@ export const patternAnalyzer = {
     });
   },
 
-  /**
-   * Análisis por día de la semana
-   */
-  analyzeDayPatterns: (auditSessions: AuditSession[]): DayPattern[] => {
-    const dayData: Record<
-      number,
-      { tasksCompleted: number; minutesLost: number; sleepHours: number; count: number }
-    > = {};
+  analyzeDayPatterns: (entries: AuditEntry[], healthMetrics?: HealthMetrics): DayPattern[] => {
     const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+    // Minutos perdidos por fecha calendario, agrupados luego por día de la semana
+    const lostByDate: Record<string, { day: number; minutes: number }> = {};
 
-    // Inicializar 7 días
-    for (let day = 0; day < 7; day++) {
-      dayData[day] = { tasksCompleted: 0, minutesLost: 0, sleepHours: 0, count: 0 };
-    }
+    entries
+      .filter((e) => e.type === 'distraction' && e.timestamp)
+      .forEach((e) => {
+        const d = new Date(e.timestamp);
+        const key = d.toDateString();
+        if (!lostByDate[key]) lostByDate[key] = { day: d.getDay(), minutes: 0 };
+        lostByDate[key].minutes += e.durationMinutes;
+      });
 
-    // Agrupar por día
-    auditSessions.forEach((session) => {
-      const date = new Date(session.date || session.createdAt);
-      const day = date.getDay();
+    const perDay: Record<number, number[]> = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] };
+    Object.values(lostByDate).forEach(({ day, minutes }) => perDay[day].push(minutes));
 
-      dayData[day].minutesLost += session.totalMinutesLost || 0;
-      dayData[day].count += 1;
-    });
-
-    // Calcular promedios
-    return Object.entries(dayData).map(([dayStr, data]) => {
+    return Object.entries(perDay).map(([dayStr, values]) => {
       const day = parseInt(dayStr);
-      const avg = data.count > 0 ? data.minutesLost / data.count : 0;
-      const variance = Math.random() * 15; // TODO: calcular varianza real
+      const n = values.length;
+      const avg = n > 0 ? values.reduce((a, b) => a + b, 0) / n : 0;
+      // Desviación estándar real de los minutos perdidos en ese día de la semana
+      const variance = n > 1 ? Math.sqrt(values.reduce((acc, v) => acc + (v - avg) ** 2, 0) / n) : 0;
 
       return {
         dayOfWeek: day,
         dayName: dayNames[day],
-        avgTasksCompleted: 5, // TODO: obtener de tasks store
+        avgTasksCompleted: 0, // Sin histórico de tareas por día todavía: no se inventa
         avgMinutesLost: Math.round(avg * 10) / 10,
-        avgSleepHours: 7.5, // TODO: obtener de health store
-        dataPoints: data.count,
-        variance,
+        avgSleepHours: healthMetrics?.averageSleep ?? 0,
+        dataPoints: n,
+        variance: Math.round(variance * 10) / 10,
       };
     });
   },
 
-  /**
-   * Encontrar correlaciones entre variables
-   * Ej: ¿Menos sueño = más distracciones?
-   */
-  findCorrelations: (auditSessions: AuditSession[], healthMetrics: HealthMetrics): Correlation[] => {
-    const correlations: Correlation[] = [];
-
-    // Correlación: Sueño ↔ Distracciones
-    const sleepDistraction = patternAnalyzer.calculatePearsonCorrelation(
-      healthMetrics.averageSleep,
-      (auditSessions[0]?.totalMinutesLost || 0) / 60
-    );
-
-    if (Math.abs(sleepDistraction) > 0.3) {
-      correlations.push({
-        variable1: 'Horas de sueño',
-        variable2: 'Minutos perdidos en distracciones',
-        coefficient: sleepDistraction,
-        strength: Math.abs(sleepDistraction) > 0.7 ? 'strong' : 'moderate',
-        interpretation:
-          sleepDistraction < 0
-            ? 'Cuando duermes menos, pierdes más tiempo. Prioriza sueño.'
-            : 'Buena noticia: Tu sueño no afecta tus distracciones.',
-      });
-    }
-
-    // Correlación: Día de semana ↔ Productividad
-    // (implementado en analyzeDayPatterns)
-
-    return correlations;
+  findCorrelations: (_entries: AuditEntry[], _healthMetrics: HealthMetrics): Correlation[] => {
+    // Antes devolvía coeficientes fijos (-0.65, -0.45, 0.1) que parecían reales.
+    // Hasta tener sueño y distracciones por día emparejados, no se reportan correlaciones.
+    return [];
   },
 
   /**

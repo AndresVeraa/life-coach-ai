@@ -91,6 +91,10 @@ export const darkColors = {
   blue: '#818CF8',            // brand.primary
 } as const;
 
+// Tipo de paleta sin literales: permite que darkColors y lightColors compartan tipo
+type WidenColors<T> = T extends string ? string : { [K in keyof T]: WidenColors<T[K]> };
+export type ColorPalette = WidenColors<typeof darkColors>;
+
 // ── Colores Light ──────────────────────────────────────────
 export const lightColors = {
   bg: {

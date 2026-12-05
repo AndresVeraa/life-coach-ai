@@ -37,7 +37,7 @@ export const useAdvancedAnalytics = (): UseAdvancedAnalyticsState => {
   const [error, setError] = useState<string | null>(null);
 
   // Datos de auditoría y salud
-  const { getSessions } = useAuditStore();
+  const entries = useAuditStore((s) => s.entries);
   const { metrics } = useHealthStore();
 
   // Store de análisis
@@ -58,7 +58,7 @@ export const useAdvancedAnalytics = (): UseAdvancedAnalyticsState => {
       setError(null);
 
       // Obtener datos
-      const sessions = getSessions();
+      const sessions = entries;
 
       if (!sessions || sessions.length === 0) {
         setError('No hay datos de auditoría para analizar. Comienza registrando distracciones.');
@@ -91,7 +91,7 @@ export const useAdvancedAnalytics = (): UseAdvancedAnalyticsState => {
       console.error('Analytics error:', err);
       setLoading(false);
     }
-  }, [getSessions, metrics, updateAll]);
+  }, [entries, metrics, updateAll]);
 
   /**
    * Refrescar análisis (fuerza nueva ejecución)

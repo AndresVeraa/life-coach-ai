@@ -34,7 +34,7 @@ const TABS: { id: TabType; label: string; icon: string }[] = [
 ];
 
 export const UniversityScheduleScreen = () => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const [activeTab, setActiveTab] = useState<TabType>('semana');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
@@ -148,7 +148,7 @@ export const UniversityScheduleScreen = () => {
   return (
     <View style={[styles.container, { backgroundColor: colors.bg.base }]}>
       <StatusBar
-        barStyle={colors.bg.base === '#f5f5f7' ? 'dark-content' : 'light-content'}
+        barStyle={isDark ? 'light-content' : 'dark-content'}
         backgroundColor={colors.bg.base}
       />
       
@@ -189,13 +189,13 @@ export const UniversityScheduleScreen = () => {
             <Text style={styles.statLabel}>Materias</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: colors.brand.health }]}>
+            <Text style={[styles.statNumber, { color: colors.health }]}>
               {stats.hoursCompleted}/{stats.hoursNeeded}
             </Text>
             <Text style={styles.statLabel}>Horas/Semana</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: colors.brand.warning }]}>
+            <Text style={[styles.statNumber, { color: colors.warning.DEFAULT }]}>
               {stats.completionRate}%
             </Text>
             <Text style={styles.statLabel}>Completado</Text>

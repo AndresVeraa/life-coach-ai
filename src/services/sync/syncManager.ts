@@ -512,4 +512,4 @@ export const syncManager = {
 };
 
 // Exportar tipos
-export type { SyncEvent, SyncEventListener };
+export type { SyncEventListener };

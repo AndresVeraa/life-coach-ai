@@ -44,6 +44,8 @@ export type Notification = {
   };
 };
 
+export type NotificationRequest = Notification['request'];
+
 export type NotificationResponse = {
   notification: Notification;
   actionIdentifier: string;
@@ -131,9 +133,9 @@ export const cancelAllScheduledNotificationsAsync = async (): Promise<void> => {
   return Notifications.cancelAllScheduledNotificationsAsync();
 };
 
-export const getAllScheduledNotificationsAsync = async (): Promise<Notification[]> => {
+export const getAllScheduledNotificationsAsync = async (): Promise<NotificationRequest[]> => {
   if (isExpoGo || !Notifications) return [];
-  return Notifications.getAllScheduledNotificationsAsync() as Promise<Notification[]>;
+  return (await Notifications.getAllScheduledNotificationsAsync()) as unknown as NotificationRequest[];
 };
 
 export const setNotificationChannelAsync = async (
@@ -180,7 +182,7 @@ export const addNotificationResponseReceivedListener = (
 
 export const removeNotificationSubscription = (subscription: Subscription): void => {
   if (isExpoGo || !Notifications) return;
-  Notifications.removeNotificationSubscription(subscription as any);
+  subscription.remove();
 };
 
 // Re-export Android importance levels

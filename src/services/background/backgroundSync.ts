@@ -178,7 +178,7 @@ export const isBackgroundSyncRegistered = async (): Promise<boolean> => {
  */
 export const getBackgroundFetchStatus = async (): Promise<BackgroundFetch.BackgroundFetchStatus> => {
   try {
-    return await BackgroundFetch.getStatusAsync();
+    return (await BackgroundFetch.getStatusAsync()) ?? BackgroundFetch.BackgroundFetchStatus.Denied;
   } catch {
     return BackgroundFetch.BackgroundFetchStatus.Denied;
   }

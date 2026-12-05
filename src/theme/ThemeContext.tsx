@@ -2,10 +2,11 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { useColorScheme, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { darkColors, lightColors, shadows, rs, radius, spacing, typography, pixelScale } from './tokens';
+import type { ColorPalette } from './tokens';
 
 type ThemeContextType = {
   isDark: boolean;
-  colors: typeof darkColors;
+  colors: ColorPalette;
   toggleTheme: () => void;
   shadows: typeof shadows;
   rs: typeof rs;
