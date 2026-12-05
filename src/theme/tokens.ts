@@ -45,31 +45,45 @@ export const darkColors = {
     accentSoft: 'rgba(56, 189, 248, 0.15)',
   },
   // Functional
+  // Regla: DEFAULT solo para rellenos, puntos e iconos (3:1). El texto usa siempre `.text`.
   success: {
     DEFAULT: '#34D399',           // Emerald 400
     soft: 'rgba(52, 211, 153, 0.15)',
     bg: '#064E3B',
+    text: '#34D399',
   },
   warning: {
     DEFAULT: '#FBBF24',           // Amber 400
     soft: 'rgba(251, 191, 36, 0.15)',
     bg: '#451A03',
+    text: '#FBBF24',
   },
   danger: {
     DEFAULT: '#F4726B',           // Red 400 (tomato)
     soft: 'rgba(244, 114, 107, 0.15)',
     bg: '#450A0A',
+    text: '#F4726B',
   },
   info: {
     DEFAULT: '#38BDF8',           // Sky 400
     soft: 'rgba(56, 189, 248, 0.15)',
     bg: '#082F49',
+    text: '#38BDF8',
+  },
+  // Texto sobre rellenos de color
+  on: {
+    brand: '#0F172A',             // sobre #818CF8: 5,98:1
+    success: '#0F172A',           // sobre #34D399: 9,29:1
+  },
+  header: {
+    brandBg: '#312E81',           // cabecera de marca en oscuro (on.brandHeader encima)
+    onBrandBg: '#F1F5F9',
   },
   // Text
   text: {
     primary: '#F1F5F9',           // Slate 100
     secondary: '#94A3B8',         // Slate 400
-    tertiary: '#64748B',          // Slate 500
+    tertiary: '#7C8BA1',          // 5,17:1 sobre surface1 (antes #64748B, 3,76 ✗)
     inverse: '#0F172A',           // Slate 900 (sobre fondos claros)
     link: '#818CF8',              // Indigo 400
   },
@@ -112,29 +126,41 @@ export const lightColors = {
     accentSoft: 'rgba(14, 165, 233, 0.12)',
   },
   success: {
-    DEFAULT: '#10B981',           // Emerald 500
+    DEFAULT: '#10B981',           // Emerald 500 (rellenos)
     soft: 'rgba(16, 185, 129, 0.12)',
     bg: '#ECFDF5',
+    text: '#047857',              // 5,48:1
   },
   warning: {
-    DEFAULT: '#F59E0B',           // Amber 500
+    DEFAULT: '#F59E0B',           // Amber 500 (rellenos)
     soft: 'rgba(245, 158, 11, 0.12)',
     bg: '#FFFBEB',
+    text: '#B45309',              // 5,02:1
   },
   danger: {
-    DEFAULT: '#EF4444',           // Red 500
+    DEFAULT: '#EF4444',           // Red 500 (rellenos)
     soft: 'rgba(239, 68, 68, 0.12)',
     bg: '#FEF2F2',
+    text: '#DC2626',              // 4,83:1
   },
   info: {
-    DEFAULT: '#0EA5E9',           // Sky 500
+    DEFAULT: '#0EA5E9',           // Sky 500 (rellenos)
     soft: 'rgba(14, 165, 233, 0.12)',
     bg: '#F0F9FF',
+    text: '#0369A1',              // 5,93:1
+  },
+  on: {
+    brand: '#FFFFFF',             // sobre #4F46E5: 6,29:1
+    success: '#FFFFFF',           // sobre success.text #047857: 5,48:1
+  },
+  header: {
+    brandBg: '#4F46E5',
+    onBrandBg: '#FFFFFF',
   },
   text: {
     primary: '#0F172A',           // Slate 900
     secondary: '#475569',         // Slate 600
-    tertiary: '#94A3B8',          // Slate 400
+    tertiary: '#64748B',          // 4,76:1 sobre blanco (antes #94A3B8, 2,56 ✗)
     inverse: '#F8FAFC',           // Slate 50
     link: '#4F46E5',              // Indigo 600
   },
@@ -174,16 +200,21 @@ export const spacing = {
   xxxl: 48,
 } as const;
 
+// Escala tipográfica (spec UX 3.3). Mínimo 12 px; solo `overline` baja a 11 (mayúsculas, 700).
+// No escalar tipografía con rs(): el usuario ya escala con la fuente del sistema.
 export const typography = {
-  h1: { fontSize: 28, fontWeight: '700' as const, lineHeight: 34, letterSpacing: -0.5 },
+  display: { fontSize: 28, fontWeight: '700' as const, lineHeight: 34, letterSpacing: -0.5 },
+  h1: { fontSize: 28, fontWeight: '700' as const, lineHeight: 34, letterSpacing: -0.5 }, // = display
   h2: { fontSize: 22, fontWeight: '600' as const, lineHeight: 28, letterSpacing: -0.3 },
   h3: { fontSize: 18, fontWeight: '600' as const, lineHeight: 24, letterSpacing: -0.2 },
   h4: { fontSize: 16, fontWeight: '600' as const, lineHeight: 22, letterSpacing: -0.1 },
-  body: { fontSize: 14, fontWeight: '400' as const, lineHeight: 20, letterSpacing: 0 },
-  bodyMedium: { fontSize: 14, fontWeight: '500' as const, lineHeight: 20, letterSpacing: 0 },
-  caption: { fontSize: 12, fontWeight: '400' as const, lineHeight: 16, letterSpacing: 0.2 },
-  captionMedium: { fontSize: 12, fontWeight: '500' as const, lineHeight: 16, letterSpacing: 0.2 },
-  label: { fontSize: 11, fontWeight: '500' as const, lineHeight: 14, letterSpacing: 0.3 },
+  body: { fontSize: 15, fontWeight: '400' as const, lineHeight: 22, letterSpacing: 0 },
+  bodyStrong: { fontSize: 15, fontWeight: '600' as const, lineHeight: 22, letterSpacing: 0 },
+  bodyMedium: { fontSize: 15, fontWeight: '500' as const, lineHeight: 22, letterSpacing: 0 },
+  caption: { fontSize: 13, fontWeight: '400' as const, lineHeight: 18, letterSpacing: 0.1 },
+  captionMedium: { fontSize: 13, fontWeight: '500' as const, lineHeight: 18, letterSpacing: 0.1 },
+  label: { fontSize: 12, fontWeight: '600' as const, lineHeight: 16, letterSpacing: 0.2 },
+  overline: { fontSize: 11, fontWeight: '700' as const, lineHeight: 14, letterSpacing: 0.6, textTransform: 'uppercase' as const },
 } as const;
 
 // ── Sombras ────────────────────────────────────────────────
@@ -218,5 +249,8 @@ export const shadows = {
   },
 } as const;
 
-// Export default para compatibilidad
+/**
+ * @deprecated Siempre es la paleta oscura: rompe el modo claro. Usa `useTheme().colors`.
+ * Se elimina al terminar la fase C del rediseño.
+ */
 export const colors = darkColors;
