@@ -99,7 +99,7 @@ export const patternAnalyzer = {
 
     // Agrupar distracciones por hora
     auditSessions.forEach((session) => {
-      session.distractions?.forEach((distraction) => {
+      session.distractions?.forEach((distraction: { timestamp: number; estimatedMinutes: number }) => {
         if (distraction.timestamp) {
           const hour = new Date(distraction.timestamp).getHours();
           hourData[hour].push(distraction.estimatedMinutes);

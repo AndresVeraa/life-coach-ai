@@ -77,6 +77,8 @@ export interface SubjectFormData {
   notes?: string;
 }
 
+export type ClassSessionFormData = Omit<ClassSession, 'id'>;
+
 // ============================================
 // BLOQUES DE ESTUDIO
 // ============================================

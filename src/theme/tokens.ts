@@ -80,6 +80,15 @@ export const darkColors = {
     strong: 'rgba(255,255,255,0.18)',
     focus: '#818CF8',
   },
+  // Additional tokens used elsewhere
+  surfaceElevated: '#1C1E26', // same as bg.surface2
+  surface: '#15171E',         // same as bg.surface1
+  textPrimary: '#F1F5F9',     // same as text.primary
+  health: '#38BDF8',          // brand.accent
+  healthSoft: 'rgba(56, 189, 248, 0.15)', // brand.accentSoft
+  warningSoft: 'rgba(251, 191, 36, 0.15)', // warning.soft
+  white: '#FFFFFF',
+  blue: '#818CF8',            // brand.primary
 } as const;
 
 // ── Colores Light ──────────────────────────────────────────
@@ -131,6 +140,15 @@ export const lightColors = {
     strong: 'rgba(15,23,42,0.18)',
     focus: '#4F46E5',
   },
+  // Additional tokens used elsewhere
+  surfaceElevated: '#F1F5F9', // same as bg.surface2
+  surface: '#FFFFFF',         // same as bg.surface1
+  textPrimary: '#0F172A',     // same as text.primary
+  health: '#0EA5E9',          // brand.accent
+  healthSoft: 'rgba(14, 165, 233, 0.12)', // brand.accentSoft
+  warningSoft: 'rgba(245, 158, 11, 0.12)', // warning.soft
+  white: '#FFFFFF',
+  blue: '#4F46E5',            // brand.primary
 } as const;
 
 // ── Tokens de diseño ───────────────────────────────────────

@@ -33,6 +33,11 @@ export interface CoachStore {
 // --- Ejecutor de herramientas ---
 const executeToolCall = (toolCall: ToolCall): ActionResult => {
   try {
+    // Safety check for toolCall.args
+    if (!toolCall.args) {
+      return { tool: toolCall.name, label: `Error: argumentos de herramienta faltantes`, success: false };
+    }
+
     switch (toolCall.name) {
       case 'add_habit': {
         const { title, category, frequency, reminderTime } = toolCall.args;
@@ -118,10 +123,15 @@ export const useCoachStore = create<CoachStore>()(
           // 3. Llamar a Gemini con historial
           const response = await sendMessageToGemini(history, userMessage);
 
-          // 4. Ejecutar tool calls si los hay
+          // 4. Ejecutar tool calls si los hay (secuencialmente para mantener estado actualizado)
           let actions: ActionResult[] | undefined;
           if (response.toolCalls && response.toolCalls.length > 0) {
-            actions = response.toolCalls.map(executeToolCall);
+            // Procesar los tool calls uno por uno para que cada uno vea el estado actualizado
+            actions = [];
+            for (const toolCall of response.toolCalls) {
+              const action = executeToolCall(toolCall);
+              actions.push(action);
+            }
           }
 
           // 5. Agregar respuesta del coach

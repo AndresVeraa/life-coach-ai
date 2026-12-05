@@ -224,7 +224,7 @@ export const WeeklyView = () => {
       {subjects.length > 0 && (
         <TouchableOpacity onPress={handleGeneratePlan} activeOpacity={0.8}>
           <LinearGradient
-            colors={[colors.brand.primary, colors.brand.health]}
+            colors={[colors.brand.primary, colors.brand.accent]}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 0 }}
             style={styles.aiButton}

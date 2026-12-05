@@ -34,6 +34,24 @@ export interface AuditState {
   clearHistory: () => void;
 }
 
+/** Audit session as stored in Supabase */
+export interface AuditSession {
+  id: string;
+  user_id: string;
+  date: string | null;
+  total_time: number | null;
+  data: Record<string, unknown> | null;
+}
+
+/** Metrics derived from audit sessions */
+export interface AuditMetrics {
+  score: number;
+  focusTime: number;
+  lostTime: number;
+  topDistraction: string;
+  sessionCount: number;
+}
+
 // Category config for distraction radar
 export const DISTRACTION_CATEGORIES: Record<
   DistractionCategory,

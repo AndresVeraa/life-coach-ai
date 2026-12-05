@@ -29,7 +29,12 @@ export interface AIResponse {
 }
 
 // System prompt que instruye a Gemini sobre sus capacidades
-const SYSTEM_PROMPT = `
+const getSystemPrompt = () => {
+  const today = new Date();
+  const todayLocale = today.toLocaleDateString('es-ES', { weekday: 'long' });
+  const todayDayIndex = today.getDay();
+
+  return `
 Eres un Coach de Vida IA integrado en una app de productividad para estudiantes.
 Tu nombre es "Coach IA". Eres empático, breve y motivador.
 
@@ -53,13 +58,14 @@ Para Bloques de Horario/Clases:
 - dayIndex: 0=Domingo, 1=Lunes, 2=Martes, 3=Miércoles, 4=Jueves, 5=Viernes, 6=Sábado
 
 REGLAS:
-- Si el usuario dice "mañana", calcula el dayIndex correcto basado en que HOY es ${new Date().toLocaleDateString('es-ES', { weekday: 'long' })} (dayIndex=${new Date().getDay()}).
+- Si el usuario dice "mañana", calcula el dayIndex correcto basado en que HOY es ${todayLocale} (dayIndex=${todayDayIndex}).
 - Si no especifica hora, sugiere una razonable.
 - Si no especifica categoría, infiere la más lógica.
 - Si es una conversación normal sin petición de acción, NO incluyas JSON alguno.
 - Siempre responde en español.
 - Sé conciso: máximo 2-3 oraciones antes del JSON.
 `.trim();
+};
 
 /**
  * Envía un mensaje al Coach IA con historial de conversación y capacidad de tool-calling
@@ -89,7 +95,7 @@ export const sendMessageToGemini = async (
 
     // Construir contenido final con system prompt + historial + mensaje actual
     const contents = [
-      { role: 'user', parts: [{ text: SYSTEM_PROMPT }] },
+      { role: 'user', parts: [{ text: getSystemPrompt() }] },
       { role: 'model', parts: [{ text: 'Entendido. Soy el Coach IA con poderes para gestionar hábitos y horarios. ¿En qué te ayudo?' }] },
       ...sanitized,
       { role: 'user', parts: [{ text: userMessage }] },

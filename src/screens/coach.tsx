@@ -12,14 +12,8 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import MarkdownMessage from '@/components/ui/MarkdownMessage';
-import { useCoachStore, ActionResult } from '@/features/coach/coach.store';
+import { useCoachStore, ActionResult, CoachMessageItem } from '@/features/coach/coach.store';
 import { colors } from '@/theme/tokens';
-
-// ── Responsive scaler ──
-const rs = (base: number, w: number) => {
-  const factor = 1 + (w / 375 - 1) * 0.3;
-  return Math.round(base * Math.min(Math.max(factor, 0.85), 1.12));
-};
 
 // ── Quick suggestions ──
 const QUICK_PROMPTS = [
@@ -29,15 +23,15 @@ const QUICK_PROMPTS = [
   { icon: '🧘', text: 'Quiero empezar a meditar' },
 ];
 
-// ── Action badge component ──
+// ── Action Badge ──
 const ActionBadge = ({ action }: { action: ActionResult }) => (
   <View
     style={{
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: action.success ? '#ecfdf5' : '#fef2f2',
+      backgroundColor: action.success ? colors.success.soft : colors.danger.soft,
       borderWidth: 1,
-      borderColor: action.success ? '#a7f3d0' : '#fecaca',
+      borderColor: action.success ? colors.success.DEFAULT : colors.danger.DEFAULT,
       borderRadius: 10,
       paddingHorizontal: 10,
       paddingVertical: 6,
@@ -49,7 +43,7 @@ const ActionBadge = ({ action }: { action: ActionResult }) => (
     <Text
       style={{
         fontSize: 12,
-        color: action.success ? '#065f46' : '#991b1b',
+        color: action.success ? colors.success.DEFAULT : colors.danger.DEFAULT,
         fontWeight: '600',
         flex: 1,
       }}
@@ -58,6 +52,8 @@ const ActionBadge = ({ action }: { action: ActionResult }) => (
     </Text>
   </View>
 );
+
+// ── Empty State ──
 
 export default function Coach() {
   const { width } = useWindowDimensions();
@@ -81,34 +77,35 @@ export default function Coach() {
 
   const handleQuick = async (text: string) => {
     if (isLoading) return;
+    setInput('');
     await askCoach(text);
   };
 
-  const renderMessage = ({ item }: any) => {
+  const renderMessage = ({ item }: { item: CoachMessageItem }) => {
     const isUser = item.role === 'user';
     return (
       <View
         style={{
           flexDirection: 'row',
-          marginBottom: rs(10, width),
+          marginBottom: 10,
           justifyContent: isUser ? 'flex-end' : 'flex-start',
-          paddingHorizontal: rs(8, width),
+          paddingHorizontal: 8,
         }}
       >
         {!isUser && (
           <View
             style={{
-              width: rs(28, width),
-              height: rs(28, width),
-              borderRadius: rs(14, width),
-              backgroundColor: '#4F46E5',
+              width: 28,
+              height: 28,
+              borderRadius: 14,
+              backgroundColor: colors.brand.primary,
               justifyContent: 'center',
               alignItems: 'center',
               marginRight: 6,
               marginTop: 2,
             }}
           >
-            <Text style={{ fontSize: rs(13, width) }}>🤖</Text>
+            <Text style={{ fontSize: 13 }}>🤖</Text>
           </View>
         )}
 
@@ -122,8 +119,8 @@ export default function Coach() {
 
           <Text
             style={{
-              color: isUser ? '#a5b4fc' : '#9ca3af',
-              fontSize: rs(10, width),
+              color: isUser ? colors.brand.primary : colors.text.secondary,
+              fontSize: 10,
               marginTop: 4,
               textAlign: isUser ? 'right' : 'left',
               paddingHorizontal: 4,
@@ -139,46 +136,46 @@ export default function Coach() {
     );
   };
 
-  // ── Empty state ──
+  // Empty State component (defined here to have access to handleQuick)
   const EmptyState = () => (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: rs(24, width) }}>
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }}>
       <View
         style={{
-          width: rs(72, width),
-          height: rs(72, width),
-          borderRadius: rs(36, width),
-          backgroundColor: '#eef2ff',
+          width: 72,
+          height: 72,
+          borderRadius: 36,
+          backgroundColor: colors.brand.primarySoft,
           justifyContent: 'center',
           alignItems: 'center',
-          marginBottom: rs(16, width),
+          marginBottom: 16,
         }}
       >
-        <Text style={{ fontSize: rs(36, width) }}>🤖</Text>
+        <Text style={{ fontSize: 36 }}>🤖</Text>
       </View>
       <Text
         style={{
-          fontSize: rs(18, width),
+          fontSize: 18,
           fontWeight: '700',
-          color: '#1f2937',
-          marginBottom: rs(6, width),
+          color: colors.text.primary,
+          marginBottom: 6,
         }}
       >
         Coach IA con Superpoderes
       </Text>
       <Text
         style={{
-          fontSize: rs(13, width),
-          color: '#6b7280',
+          fontSize: 13,
+          color: colors.text.secondary,
           textAlign: 'center',
-          lineHeight: rs(19, width),
-          marginBottom: rs(20, width),
+          lineHeight: 19,
+          marginBottom: 20,
         }}
       >
         Puedo crear hábitos, agendar clases y organizar tu día. ¡Solo pídemelo!
       </Text>
 
       {/* Quick prompts */}
-      <View style={{ width: '100%', gap: rs(8, width) }}>
+      <View style={{ width: '100%', gap: 8 }}>
         {QUICK_PROMPTS.map((q, i) => (
           <TouchableOpacity
             key={i}
@@ -186,18 +183,22 @@ export default function Coach() {
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: '#f9fafb',
+              backgroundColor: colors.bg.surface2,
               borderWidth: 1,
-              borderColor: '#e5e7eb',
-              borderRadius: rs(12, width),
-              paddingHorizontal: rs(14, width),
-              paddingVertical: rs(12, width),
-              gap: rs(10, width),
+              borderColor: colors.border.subtle,
+              borderRadius: 12,
+              paddingHorizontal: 14,
+              paddingVertical: 12,
+              gap: 10,
             }}
           >
-            <Text style={{ fontSize: rs(18, width) }}>{q.icon}</Text>
-            <Text style={{ fontSize: rs(13, width), color: '#374151', flex: 1 }}>"{q.text}"</Text>
-            <Text style={{ fontSize: rs(11, width), color: '#9ca3af' }}>→</Text>
+            <Text style={{ fontSize: 18 }}>{q.icon}</Text>
+            <Text style={{ fontSize: 13, color: colors.text.primary, flex: 1 }}>
+              {q.text}
+            </Text>
+            <Text style={{ fontSize: 11, color: colors.text.tertiary }}>
+              →
+            </Text>
           </TouchableOpacity>
         ))}
       </View>
@@ -213,20 +214,20 @@ export default function Coach() {
       {/* Header */}
       <View
         style={{
-          backgroundColor: '#4F46E5',
-          paddingTop: statusH + rs(12, width),
-          paddingBottom: rs(14, width),
-          paddingHorizontal: rs(16, width),
+          backgroundColor: colors.brand.primary,
+          paddingTop: statusH + 12,
+          paddingBottom: 14,
+          paddingHorizontal: 16,
           flexDirection: 'row',
           justifyContent: 'space-between',
           alignItems: 'center',
         }}
       >
         <View>
-          <Text style={{ fontSize: rs(22, width), fontWeight: '800', color: '#ffffff' }}>
+          <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text.primary }}>
             🤖 Coach IA
           </Text>
-          <Text style={{ fontSize: rs(11, width), color: '#c7d2fe', marginTop: 2 }}>
+          <Text style={{ fontSize: 11, color: colors.text.secondary, marginTop: 2 }}>
             Gemini 2.5 Flash · Puede agendar y crear hábitos
           </Text>
         </View>
@@ -235,12 +236,12 @@ export default function Coach() {
             onPress={clearChat}
             style={{
               backgroundColor: 'rgba(255,255,255,0.15)',
-              borderRadius: rs(8, width),
-              paddingHorizontal: rs(10, width),
-              paddingVertical: rs(6, width),
+              borderRadius: 8,
+              paddingHorizontal: 10,
+              paddingVertical: 6,
             }}
           >
-            <Text style={{ color: '#e0e7ff', fontSize: rs(11, width), fontWeight: '600' }}>
+            <Text style={{ color: colors.text.primary, fontSize: 11, fontWeight: '600' }}>
               Limpiar
             </Text>
           </TouchableOpacity>
@@ -257,7 +258,7 @@ export default function Coach() {
           renderItem={renderMessage}
           keyExtractor={(item) => item.id}
           style={{ flex: 1 }}
-          contentContainerStyle={{ paddingVertical: rs(12, width) }}
+          contentContainerStyle={{ paddingVertical: 12 }}
           onContentSizeChange={() =>
             setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50)
           }
@@ -270,41 +271,43 @@ export default function Coach() {
           style={{
             flexDirection: 'row',
             alignItems: 'center',
-            paddingHorizontal: rs(16, width),
-            paddingVertical: rs(8, width),
+            paddingHorizontal: 16,
+            paddingVertical: 8,
             gap: 8,
           }}
         >
-          <ActivityIndicator size="small" color="#4F46E5" />
-          <Text style={{ color: '#6b7280', fontSize: rs(12, width) }}>Coach está pensando...</Text>
+          <ActivityIndicator size="small" color={colors.brand.primary} />
+          <Text style={{ color: colors.text.secondary, fontSize: 12 }}>
+            Coach está pensando...
+          </Text>
         </View>
       )}
 
       {/* Input */}
       <View
         style={{
-          backgroundColor: '#ffffff',
+          backgroundColor: colors.bg.surface1,
           borderTopWidth: 1,
-          borderTopColor: '#e5e7eb',
-          paddingHorizontal: rs(12, width),
-          paddingVertical: rs(10, width),
-          paddingBottom: rs(14, width),
+          borderTopColor: colors.border.subtle,
+          paddingHorizontal: 12,
+          paddingVertical: 10,
+          paddingBottom: 14,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: rs(8, width) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
           <TextInput
             style={{
               flex: 1,
-              backgroundColor: '#f3f4f6',
-              borderRadius: rs(20, width),
-              paddingHorizontal: rs(16, width),
-              paddingVertical: rs(10, width),
-              fontSize: rs(14, width),
+              backgroundColor: colors.bg.surface2,
+              borderRadius: 20,
+              paddingHorizontal: 16,
+              paddingVertical: 10,
+              fontSize: 14,
               maxHeight: 100,
-              color: '#1f2937',
+              color: colors.text.primary,
             }}
             placeholder="Dime qué necesitas..."
-            placeholderTextColor="#9ca3af"
+            placeholderTextColor={colors.text.tertiary}
             value={input}
             onChangeText={setInput}
             multiline
@@ -316,15 +319,15 @@ export default function Coach() {
             onPress={handleSend}
             disabled={isLoading || !input.trim()}
             style={{
-              backgroundColor: isLoading || !input.trim() ? '#d1d5db' : '#4F46E5',
-              width: rs(40, width),
-              height: rs(40, width),
-              borderRadius: rs(20, width),
+              backgroundColor: isLoading || !input.trim() ? colors.bg.surface3 : colors.brand.primary,
+              width: 40,
+              height: 40,
+              borderRadius: 20,
               justifyContent: 'center',
               alignItems: 'center',
             }}
           >
-            <Text style={{ color: '#ffffff', fontSize: rs(18, width), fontWeight: '700' }}>↑</Text>
+            <Text style={{ color: colors.text.primary, fontSize: 18, fontWeight: '700' }}>↑</Text>
           </TouchableOpacity>
         </View>
       </View>

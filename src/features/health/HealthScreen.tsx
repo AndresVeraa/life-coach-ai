@@ -22,31 +22,6 @@ import { colors } from '@/theme/tokens';
 
 const { width: screenWidth } = Dimensions.get('window');
 
-const COLORS = {
-  bg: colors.bg.base,
-  card: '#12121A',
-  chipBg: '#1E1E2E',
-  textPrimary: '#F0F0FF',
-  textSecondary: '#6B6B8A',
-  violet: '#7C6FCD',
-  teal: '#4ECDC4',
-  yellow: '#F0A500',
-  red: '#FF6B6B',
-  grayBar: '#2A2A3A',
-  white10: '#FFFFFF10',
-  white08: '#FFFFFF08',
-  white15: '#FFFFFF15',
-  white20: '#FFFFFF20',
-  dangerBg: '#2A1116',
-};
-
-const QUALITY_META: Record<SleepQuality, { label: string; emoji: string; color: string }> = {
-  malo: { label: 'Malo', emoji: '😴', color: COLORS.red },
-  regular: { label: 'Regular', emoji: '😐', color: COLORS.yellow },
-  bueno: { label: 'Bueno', emoji: '🙂', color: COLORS.violet },
-  excelente: { label: 'Excelente', emoji: '😊', color: COLORS.teal },
-};
-
 const DAY_FALLBACK = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
 function toMinutes(time: string): number {
@@ -89,9 +64,9 @@ function formatDuration(hours: number): string {
 }
 
 function getDurationColor(hours: number): string {
-  if (hours >= 7) return COLORS.teal;
-  if (hours >= 5) return COLORS.yellow;
-  return COLORS.red;
+  if (hours >= 7) return colors.success.DEFAULT;
+  if (hours >= 5) return colors.warning.DEFAULT;
+  return colors.danger.DEFAULT;
 }
 
 function getQualityFromPoint(point: WeeklyPoint): SleepQuality | null {
@@ -106,8 +81,15 @@ function getQualityFromPoint(point: WeeklyPoint): SleepQuality | null {
 
 function getBarColor(point: WeeklyPoint): string {
   const quality = getQualityFromPoint(point);
-  if (!quality) return COLORS.grayBar;
-  return QUALITY_META[quality].color;
+  if (!quality) return colors.bg.surface3;
+
+  const colorMap: Record<SleepQuality, string> = {
+    malo: colors.danger.DEFAULT,
+    regular: colors.warning.DEFAULT,
+    bueno: colors.success.DEFAULT,
+    excelente: colors.success.DEFAULT,
+  };
+  return colorMap[quality];
 }
 
 function formatDateShort(isoDate: string): string {
@@ -127,14 +109,21 @@ function formatDateLong(isoDate: string): string {
 }
 
 function getTrendMeta(direction: 'mejorando' | 'empeorando' | 'estable') {
-  if (direction === 'mejorando') return { arrow: '↑', color: COLORS.teal };
-  if (direction === 'empeorando') return { arrow: '↓', color: COLORS.red };
-  return { arrow: '→', color: COLORS.textSecondary };
+  if (direction === 'mejorando') return { arrow: '↑', color: colors.success.DEFAULT };
+  if (direction === 'empeorando') return { arrow: '↓', color: colors.danger.DEFAULT };
+  return { arrow: '→', color: colors.text.secondary };
 }
 
 type TooltipState = {
   index: number;
   point: WeeklyPoint;
+};
+
+const QUALITY_META: Record<SleepQuality, { label: string; emoji: string; color: string }> = {
+  malo: { label: 'Malo', emoji: '😴', color: colors.danger.DEFAULT },
+  regular: { label: 'Regular', emoji: '😐', color: colors.warning.DEFAULT },
+  bueno: { label: 'Bueno', emoji: '🙂', color: colors.success.DEFAULT },
+  excelente: { label: 'Excelente', emoji: '😊', color: colors.success.DEFAULT },
 };
 
 const SwipeableHistoryItem: React.FC<{
@@ -258,9 +247,9 @@ export const HealthScreen: React.FC = () => {
   );
 
   const debtColor = useMemo(() => {
-    if (sleepStats.sleepDebt < 2) return COLORS.teal;
-    if (sleepStats.sleepDebt <= 5) return COLORS.yellow;
-    return COLORS.red;
+    if (sleepStats.sleepDebt < 2) return colors.success.DEFAULT;
+    if (sleepStats.sleepDebt <= 5) return colors.warning.DEFAULT;
+    return colors.danger.DEFAULT;
   }, [sleepStats.sleepDebt]);
 
   useEffect(() => {
@@ -291,7 +280,8 @@ export const HealthScreen: React.FC = () => {
     Animated.stagger(50, sequence).start();
   }, [weeklyData, barAnimations]);
 
-  const handleSave = () => {
+  // Save sleep record handler – placed inside the component so it has access to state and store
+  function handleSave() {
     const payload = {
       date: todayIso,
       bedTime,
@@ -318,7 +308,7 @@ export const HealthScreen: React.FC = () => {
         useNativeDriver: true,
       }),
     ]).start();
-  };
+  }
 
   const graphWidth = screenWidth - 32;
   const barsAreaHeight = 140;
@@ -339,7 +329,7 @@ export const HealthScreen: React.FC = () => {
             <Text
               style={[
                 styles.subtitle,
-                { color: sleepStats.weeklyAverage > 0 ? COLORS.teal : COLORS.textSecondary },
+                { color: sleepStats.weeklyAverage > 0 ? colors.success.DEFAULT : colors.text.secondary },
               ]}
               numberOfLines={1}
             >
@@ -347,7 +337,10 @@ export const HealthScreen: React.FC = () => {
                 ? `Promedio esta semana: ${sleepStats.weeklyAverage.toFixed(1)}h`
                 : 'Empieza a registrar tu sueño'}
             </Text>
-            <Text style={[styles.trendArrow, { color: trendMeta.color }]}>{trendMeta.arrow}</Text>
+            <Text style={[
+              styles.trendArrow,
+              { color: trendMeta.color }
+            ]}>{trendMeta.arrow}</Text>
           </View>
         </View>
 
@@ -355,14 +348,14 @@ export const HealthScreen: React.FC = () => {
           <View
             style={[
               styles.statCard,
-              sleepStats.trendDirection === 'mejorando' && { borderColor: '#4ECDC455' },
-              sleepStats.trendDirection === 'empeorando' && { borderColor: '#FF6B6B55' },
+              sleepStats.trendDirection === 'mejorando' && { borderColor: colors.success.DEFAULT + '55' },
+              sleepStats.trendDirection === 'empeorando' && { borderColor: colors.danger.DEFAULT + '55' },
             ]}
           >
             <Text
               style={[
                 styles.statValue,
-                { color: sleepStats.weeklyAverage >= 7 ? COLORS.teal : COLORS.violet },
+                { color: sleepStats.weeklyAverage >= 7 ? colors.success.DEFAULT : colors.brand.primary },
               ]}
             >
               {sleepStats.weeklyAverage > 0 ? `${sleepStats.weeklyAverage.toFixed(1)}h` : '—'}
@@ -377,7 +370,7 @@ export const HealthScreen: React.FC = () => {
               <Text
                 style={[
                   styles.statValue,
-                  { color: sleepStats.currentStreak >= 3 ? COLORS.yellow : COLORS.textPrimary },
+                  { color: sleepStats.currentStreak >= 3 ? colors.warning.DEFAULT : colors.text.primary },
                 ]}
               >
                 {sleepStats.currentStreak > 0 ? sleepStats.currentStreak : '—'}
@@ -393,7 +386,10 @@ export const HealthScreen: React.FC = () => {
           <View style={styles.statCard}>
             <View style={styles.debtRow}>
               {sleepStats.sleepDebt > 5 && <Text style={styles.debtWarn}>⚠️</Text>}
-              <Text style={[styles.statValue, { color: debtColor }]}>
+              <Text style={[
+                styles.statValue,
+                { color: debtColor }
+              ]}>
                 {sleepStats.sleepDebt.toFixed(1)}h
               </Text>
             </View>
@@ -425,7 +421,8 @@ export const HealthScreen: React.FC = () => {
                 style={[
                   styles.tooltip,
                   {
-                    left: 12 + tooltip.index * columnWidth + columnWidth / 2 - 62,
+                    left: '50%',
+                    transform: [{ translateX: -62 }],
                     top: 8,
                   },
                 ]}
@@ -539,7 +536,10 @@ export const HealthScreen: React.FC = () => {
                   { backgroundColor: `${getDurationColor(durationHours)}22` },
                 ]}
               >
-                <Text style={[styles.previewText, { color: getDurationColor(durationHours) }]} numberOfLines={1}>
+                <Text style={[
+                  styles.previewText,
+                  { color: getDurationColor(durationHours) }
+                ]} numberOfLines={1}>
                   🌙 {formatDuration(durationHours)}
                 </Text>
               </View>
@@ -554,14 +554,14 @@ export const HealthScreen: React.FC = () => {
                       style={[
                         styles.qualityChip,
                         {
-                          backgroundColor: isActive ? QUALITY_META[q].color : COLORS.chipBg,
+                          backgroundColor: isActive ? QUALITY_META[q].color : colors.bg.surface2,
                         },
                       ]}
                     >
                       <Text
                         style={[
                           styles.qualityChipText,
-                          { color: isActive ? '#FFFFFF' : COLORS.textSecondary },
+                          { color: isActive ? colors.text.primary : colors.text.secondary },
                         ]}
                         numberOfLines={1}
                       >
@@ -576,14 +576,14 @@ export const HealthScreen: React.FC = () => {
                 value={notes}
                 onChangeText={setNotes}
                 placeholder="Notas (opcional)"
-                placeholderTextColor={COLORS.textSecondary}
+                placeholderTextColor={colors.text.secondary}
                 style={styles.notesInput}
               />
 
               <Animated.View style={{ transform: [{ scale: saveScale }] }}>
                 <TouchableOpacity onPress={handleSave} activeOpacity={0.9}>
                   <LinearGradient
-                    colors={[COLORS.violet, COLORS.teal]}
+                    colors={[colors.brand.primary, colors.success.DEFAULT]}
                     start={{ x: 0, y: 0.5 }}
                     end={{ x: 1, y: 0.5 }}
                     style={styles.saveButton}
@@ -618,7 +618,11 @@ export const HealthScreen: React.FC = () => {
             </View>
           ) : (
             history.map(record => (
-              <SwipeableHistoryItem key={record.id} record={record} onDelete={deleteSleepRecord} />
+              <SwipeableHistoryItem
+                key={record.id}
+                record={record}
+                onDelete={deleteSleepRecord}
+              />
             ))
           )}
         </View>
@@ -672,7 +676,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   title: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 28,
     fontWeight: '800',
   },
@@ -701,9 +705,9 @@ const styles = StyleSheet.create({
   statCard: {
     flex: 1,
     minWidth: screenWidth < 360 ? '48%' : undefined,
-    backgroundColor: COLORS.card,
+    backgroundColor: colors.bg.surface1,
     borderWidth: 1,
-    borderColor: COLORS.white10,
+    borderColor: colors.border.default,
     borderRadius: 16,
     padding: 14,
     shadowColor: '#000',
@@ -714,7 +718,7 @@ const styles = StyleSheet.create({
   statValue: {
     fontSize: 32,
     fontWeight: '800',
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     lineHeight: 36,
   },
   statLabel: {
@@ -723,7 +727,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.9,
     textTransform: 'uppercase',
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
   },
   streakValueRow: {
     flexDirection: 'row',
@@ -732,7 +736,7 @@ const styles = StyleSheet.create({
   streakSuffix: {
     marginLeft: 2,
     marginBottom: 4,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 14,
     fontWeight: '700',
   },
@@ -761,7 +765,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   sectionTitle: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 18,
     fontWeight: '700',
     flex: 1,
@@ -769,21 +773,21 @@ const styles = StyleSheet.create({
   avgBadge: {
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: `${COLORS.violet}55`,
-    backgroundColor: `${COLORS.violet}22`,
+    borderColor: colors.brand.primary + '55',
+    backgroundColor: colors.brand.primary + '22',
     paddingHorizontal: 10,
     paddingVertical: 4,
   },
   avgBadgeText: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 11,
     fontWeight: '700',
   },
 
   chartCard: {
-    backgroundColor: COLORS.card,
+    backgroundColor: colors.bg.surface1,
     borderWidth: 1,
-    borderColor: COLORS.white08,
+    borderColor: colors.border.subtle,
     borderRadius: 16,
     alignSelf: 'center',
     paddingHorizontal: 12,
@@ -802,7 +806,7 @@ const styles = StyleSheet.create({
   goalDash: {
     width: 6,
     height: 1,
-    backgroundColor: COLORS.white20,
+    backgroundColor: colors.border.strong,
   },
   barsRow: {
     height: 160,
@@ -825,7 +829,7 @@ const styles = StyleSheet.create({
   },
   dayLabel: {
     marginTop: 8,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 11,
     fontWeight: '600',
   },
@@ -833,31 +837,34 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 124,
     top: 8,
-    backgroundColor: COLORS.chipBg,
+    backgroundColor: colors.bg.surface2,
     borderWidth: 1,
-    borderColor: COLORS.violet,
+    borderColor: colors.brand.primary,
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 6,
     zIndex: 5,
+    // Centered on screen
+    left: '50%',
+    transform: [{ translateX: -62 }], // -62 to center 124px tooltip
   },
   tooltipText: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 11,
     fontWeight: '600',
   },
 
   registerCard: {
-    backgroundColor: COLORS.card,
+    backgroundColor: colors.bg.surface1,
     borderWidth: 1,
-    borderColor: COLORS.white10,
+    borderColor: colors.border.default,
     borderRadius: 16,
     padding: 14,
   },
   registerSubtitle: {
     marginTop: 2,
     marginBottom: 10,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 12,
     textTransform: 'capitalize',
   },
@@ -868,12 +875,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   todayTagText: {
-    color: COLORS.teal,
+    color: colors.success.DEFAULT,
     fontSize: 12,
     fontWeight: '700',
   },
   todayEditText: {
-    color: COLORS.violet,
+    color: colors.brand.primary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -884,7 +891,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   timeLabel: {
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -898,13 +905,13 @@ const styles = StyleSheet.create({
     height: 36,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: COLORS.white15,
-    backgroundColor: COLORS.chipBg,
+    borderColor: colors.border.strong,
+    backgroundColor: colors.bg.surface2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   roundButtonText: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 20,
     fontWeight: '700',
     lineHeight: 22,
@@ -912,20 +919,20 @@ const styles = StyleSheet.create({
   timeDisplay: {
     minWidth: 70,
     textAlign: 'center',
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 24,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   separator: {
     height: 1,
-    backgroundColor: COLORS.white10,
+    backgroundColor: colors.border.default,
     marginVertical: 10,
   },
   previewBox: {
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: COLORS.white10,
+    borderColor: colors.border.default,
     paddingHorizontal: 10,
     paddingVertical: 9,
     marginBottom: 10,
@@ -952,9 +959,9 @@ const styles = StyleSheet.create({
   notesInput: {
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: COLORS.white10,
-    backgroundColor: COLORS.chipBg,
-    color: COLORS.textPrimary,
+    borderColor: colors.border.default,
+    backgroundColor: colors.bg.surface2,
+    color: colors.text.primary,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 10,
@@ -966,13 +973,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   saveButtonText: {
-    color: '#FFFFFF',
+    color: colors.text.primary,
     fontSize: 14,
     fontWeight: '800',
   },
 
   linkButton: {
-    color: COLORS.violet,
+    color: colors.brand.primary,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -984,7 +991,7 @@ const styles = StyleSheet.create({
   },
   deleteBackground: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: COLORS.dangerBg,
+    backgroundColor: colors.danger.DEFAULT + '20',
     alignItems: 'flex-end',
     justifyContent: 'center',
     paddingRight: 18,
@@ -993,9 +1000,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
   },
   historyItem: {
-    backgroundColor: COLORS.card,
+    backgroundColor: colors.bg.surface1,
     borderWidth: 1,
-    borderColor: COLORS.white08,
+    borderColor: colors.border.subtle,
     borderRadius: 14,
     padding: 12,
   },
@@ -1006,7 +1013,7 @@ const styles = StyleSheet.create({
   },
   historyDate: {
     flex: 1,
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 13,
     fontWeight: '700',
     textTransform: 'capitalize',
@@ -1021,20 +1028,20 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   historyQualityChipText: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 10,
     fontWeight: '700',
   },
   historyNotes: {
     marginTop: 6,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 12,
   },
 
   emptyState: {
-    backgroundColor: COLORS.card,
+    backgroundColor: colors.bg.surface1,
     borderWidth: 1,
-    borderColor: COLORS.white08,
+    borderColor: colors.border.subtle,
     borderRadius: 16,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1046,13 +1053,13 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   emptyTitle: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 16,
     fontWeight: '700',
   },
   emptySubtitle: {
     marginTop: 4,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 12,
     textAlign: 'center',
   },

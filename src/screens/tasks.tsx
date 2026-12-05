@@ -22,6 +22,40 @@ import {
 import type { Category, Frequency, Task } from '@/features/tasks/tasks.store';
 import { colors } from '@/theme/tokens';
 
+// ═══════════════════════════════════════════════════════════════
+// Helper para intermittentemente colores hardcodeados → tokens
+// ═══════════════════════════════════════════════════════════════
+const emerald = {
+  50: '#F0FDF4', 100: '#D1FAE5', 200: '#A7F3D0', 300: '#6EE7B7',
+  400: '#34D399', 500: '#10B981', 600: '#059669', 700: '#047857',
+  800: '#065F46', 900: '#064E3B',
+};
+const slate = {
+  50: '#F8FAFC', 100: '#F1F5F9', 200: '#E2E8F0', 300: '#CBD5E1',
+  400: '#94A3B8', 500: '#64748B', 600: '#475569', 700: '#334155',
+  800: '#1E293B', 900: '#0F172A',
+};
+const amber = {
+  50: '#FFFBEB', 100: '#FEF3C7', 200: '#FDE68A', 300: '#FCD34D',
+  400: '#FBBF24', 500: '#F59E0B', 600: '#D97706', 700: '#B45309',
+  800: '#92400E', 900: '#78350F',
+};
+const sky = {
+  50: '#F0F9FF', 100: '#E0F2FE', 200: '#BAE6FD', 300: '#7DD3FC',
+  400: '#38BDF8', 500: '#0EA5E9', 600: '#0284C7', 700: '#0369A1',
+  800: '#075985', 900: '#0C4A6E',
+};
+const indigo = {
+  50: '#EEF2FF', 100: '#E0E7FF', 200: '#C7D2FE', 300: '#A5B4FC',
+  400: '#818CF8', 500: '#6366F1', 600: '#4F46E5', 700: '#4338CA',
+  800: '#3730A3', 900: '#312E81',
+};
+const rose = {
+  50: '#FFF1F2', 100: '#FFE4E6', 200: '#FECDD3', 300: '#FDA4AF',
+  400: '#FB7185', 500: '#F43F5E', 600: '#E11D48', 700: '#BE123C',
+  800: '#9F1239', 900: '#881337',
+};
+
 type FilterMode = 'all' | 'today' | 'done';
 
 const FILTERS: { key: FilterMode; label: string; icon: string }[] = [
@@ -362,7 +396,7 @@ export default function Tasks() {
                   activeOpacity={0.8}
                   style={[
                     styles.taskCard,
-                    { borderLeftColor: task.completed ? '#10b981' : cc.color },
+                    { borderLeftColor: task.completed ? colors.success.DEFAULT : cc.color },
                     task.completed && styles.taskCardCompleted,
                   ]}
                 >
@@ -649,7 +683,7 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg.base },
   // Header
   header: {
-    backgroundColor: '#059669',
+    backgroundColor: colors.success.DEFAULT,
     paddingTop: 48,
     paddingBottom: 16,
     paddingHorizontal: 20,
@@ -659,8 +693,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  headerTitle: { fontSize: 26, fontWeight: 'bold', color: '#ffffff' },
-  headerSub: { fontSize: 13, color: '#a7f3d0', marginTop: 4 },
+  headerTitle: { fontSize: 26, fontWeight: 'bold', color: colors.text.primary },
+  headerSub: { fontSize: 13, color: colors.success.soft, marginTop: 4 },
   progressBadge: {
     backgroundColor: 'rgba(255,255,255,0.2)',
     borderRadius: 14,
@@ -671,10 +705,10 @@ const styles = StyleSheet.create({
   progressPercent: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#ffffff',
+    color: colors.text.primary,
     fontVariant: ['tabular-nums'],
   },
-  progressLabel: { fontSize: 9, color: '#a7f3d0', fontWeight: '600' },
+  progressLabel: { fontSize: 9, color: colors.success.soft, fontWeight: '600' },
   catStatsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -700,10 +734,10 @@ const styles = StyleSheet.create({
     marginTop: 10,
     overflow: 'hidden',
   },
-  progressBarFill: { height: 5, backgroundColor: '#34d399', borderRadius: 3 },
+  progressBarFill: { height: 5, backgroundColor: colors.success.DEFAULT, borderRadius: 3 },
   // Quick Habits
   quickSection: { paddingTop: 16, paddingBottom: 8, paddingLeft: 16 },
-  quickSectionTitle: { fontSize: 17, fontWeight: '800', color: '#1f2937' },
+  quickSectionTitle: { fontSize: 17, fontWeight: '800', color: colors.text.primary },
   quickSectionSub: { fontSize: 12, color: '#9ca3af', marginTop: 2, marginBottom: 12 },
   quickScroll: { paddingRight: 24, gap: 10 },
   quickCard: {
@@ -725,11 +759,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.bg.surface2,
   },
-  catFilterChipActive: { backgroundColor: '#059669' },
-  catFilterText: { fontSize: 12, fontWeight: '700', color: '#6b7280' },
-  catFilterTextActive: { color: '#ffffff' },
+  catFilterChipActive: { backgroundColor: colors.success.DEFAULT },
+  catFilterText: { fontSize: 12, fontWeight: '700', color: colors.text.secondary },
+  catFilterTextActive: { color: colors.text.primary },
   // Filters
   filtersRow: { flexDirection: 'row', gap: 8, paddingHorizontal: 16, paddingVertical: 10 },
   filterChip: {
@@ -738,21 +772,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.bg.surface2,
     gap: 4,
   },
-  filterChipActive: { backgroundColor: '#059669' },
+  filterChipActive: { backgroundColor: colors.success.DEFAULT },
   filterIcon: { fontSize: 13 },
-  filterText: { fontSize: 13, fontWeight: '600', color: '#6b7280' },
-  filterTextActive: { color: '#ffffff' },
+  filterText: { fontSize: 13, fontWeight: '600', color: colors.text.secondary },
+  filterTextActive: { color: colors.text.primary },
   // Task list
   taskList: { paddingHorizontal: 16 },
   emptyState: { marginTop: 40, alignItems: 'center' },
   emptyIcon: { fontSize: 48, marginBottom: 12 },
-  emptyTitle: { fontSize: 17, fontWeight: '700', color: '#1f2937' },
+  emptyTitle: { fontSize: 17, fontWeight: '700', color: colors.text.primary },
   emptySubtitle: {
     fontSize: 13,
-    color: '#9ca3af',
+    color: colors.text.secondary,
     marginTop: 6,
     textAlign: 'center',
     paddingHorizontal: 30,
@@ -760,7 +794,7 @@ const styles = StyleSheet.create({
   // Task card
   taskCard: {
     flexDirection: 'row',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.surface1,
     borderRadius: 16,
     padding: 14,
     marginBottom: 10,
@@ -788,15 +822,15 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 6,
   },
-  taskTitle: { fontSize: 15, fontWeight: '600', color: '#1f2937', lineHeight: 20, flex: 1 },
-  taskTitleDone: { textDecorationLine: 'line-through', color: '#059669' },
+  taskTitle: { fontSize: 15, fontWeight: '600', color: colors.text.primary, lineHeight: 20, flex: 1 },
+  taskTitleDone: { textDecorationLine: 'line-through', color: colors.success.DEFAULT },
   timeBadge: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: amber[100],
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
   },
-  timeBadgeText: { fontSize: 10, fontWeight: '800', color: '#92400e' },
+  timeBadgeText: { fontSize: 10, fontWeight: '800', color: amber[800] },
   taskMeta: { flexDirection: 'row', gap: 6, marginTop: 5, flexWrap: 'wrap' },
   catBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   catBadgeText: { fontSize: 10, fontWeight: '800' },
@@ -804,14 +838,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
-    backgroundColor: '#f0f9ff',
+    backgroundColor: sky[50],
   },
-  freqBadgeText: { fontSize: 10, fontWeight: '700', color: '#0369a1' },
+  freqBadgeText: { fontSize: 10, fontWeight: '700', color: sky[700] },
   doneBadge: {
     fontSize: 10,
     fontWeight: '700',
-    color: '#059669',
-    backgroundColor: '#d1fae5',
+    color: colors.success.DEFAULT,
+    backgroundColor: colors.success.soft,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: 8,
@@ -826,8 +860,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: 10,
   },
-  checkboxDone: { backgroundColor: '#10b981', borderColor: '#10b981' },
-  checkMark: { fontSize: 15, fontWeight: '900', color: '#ffffff' },
+  checkboxDone: { backgroundColor: colors.success.DEFAULT, borderColor: colors.success.DEFAULT },
+  checkMark: { fontSize: 15, fontWeight: '900', color: colors.text.primary },
   checkEmpty: { fontSize: 18, fontWeight: '300' },
   // FAB
   fab: {
@@ -837,7 +871,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: '#059669',
+    backgroundColor: colors.success.DEFAULT,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
@@ -846,7 +880,7 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 4,
   },
-  fabText: { fontSize: 28, fontWeight: '700', color: '#ffffff', marginTop: -2 },
+  fabText: { fontSize: 28, fontWeight: '700', color: colors.text.primary, marginTop: -2 },
   // Modal
   modalOverlay: {
     flex: 1,
@@ -858,21 +892,21 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.surface1,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
     paddingBottom: 40,
   },
-  modalTitle: { fontSize: 22, fontWeight: 'bold', color: '#1f2937', marginBottom: 16 },
-  modalLabel: { fontSize: 13, fontWeight: '700', color: '#374151', marginBottom: 8, marginTop: 14 },
+  modalTitle: { fontSize: 22, fontWeight: 'bold', color: colors.text.primary, marginBottom: 16 },
+  modalLabel: { fontSize: 13, fontWeight: '700', color: colors.text.secondary, marginBottom: 8, marginTop: 14 },
   modalInput: {
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.bg.surface2,
     borderRadius: 14,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
-    color: '#1f2937',
+    color: colors.text.primary,
   },
   // Category picker in modal (responsive grid)
   modalCatGrid: {

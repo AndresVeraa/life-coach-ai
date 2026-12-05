@@ -37,24 +37,6 @@ function formatTimer(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
-// ── Colors ──
-const COLORS = {
-  bg: '#F8FAFC',
-  card: '#FFFFFF',
-  primary: '#F59E0B',
-  primaryDark: '#D97706',
-  primaryLight: '#FEF3C7',
-  accent: '#4F46E5',
-  accentLight: '#EEF2FF',
-  danger: '#EF4444',
-  dangerLight: '#FEF2F2',
-  success: '#10B981',
-  successLight: '#ECFDF5',
-  text: '#1F2937',
-  textSecondary: '#6B7280',
-  border: '#E5E7EB',
-};
-
 type TimeRange = 'day' | 'week' | 'month';
 
 // ── Distraction time presets ──
@@ -159,16 +141,15 @@ export default function Audit() {
   }, [entries]);
 
   // Score color
-  const scoreColor = stats.score >= 70 ? COLORS.success : stats.score >= 40 ? COLORS.primary : COLORS.danger;
-  const scoreBg = stats.score >= 70 ? COLORS.successLight : stats.score >= 40 ? COLORS.primaryLight : COLORS.dangerLight;
+  const scoreColor = stats.score >= 70 ? colors.success.DEFAULT : stats.score >= 40 ? colors.warning.DEFAULT : colors.danger.DEFAULT;
+  const scoreBg = stats.score >= 70 ? colors.success.soft : stats.score >= 40 ? colors.warning.soft : colors.danger.soft;
 
-  const pad = 14;
   const sbH = StatusBar.currentHeight ?? 44;
 
   return (
-    <View style={[styles.container, { backgroundColor: COLORS.bg }]}>
+    <View style={[styles.container, { backgroundColor: colors.bg.base }]}>
       {/* ── Header ── */}
-      <View style={[styles.header, { paddingHorizontal: pad, paddingTop: sbH + 8, paddingBottom: 12 }]}>
+      <View style={[styles.header, { paddingHorizontal: 16, paddingTop: sbH + 8, paddingBottom: 12 }]}>
         <View style={styles.headerRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.headerTitle}>📊 Centro de Analítica</Text>
@@ -204,17 +185,17 @@ export default function Audit() {
         </View>
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={{ padding: pad, paddingBottom: 30 }}>
+      <ScrollView style={styles.scroll} contentContainerStyle={{ padding: 16, paddingBottom: 30 }}>
 
         {/* ══ PRODUCTIVITY SCORE ══ */}
         <View style={[styles.card, { alignItems: 'center', paddingVertical: 20 }]}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: COLORS.textSecondary, marginBottom: 6 }}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text.secondary, marginBottom: 6 }}>
             ⚡ Productivity Score
           </Text>
           <View style={[styles.scoreBadge, { backgroundColor: scoreBg }]}>
             <Text style={[styles.scoreText, { color: scoreColor }]}>{stats.score}</Text>
           </View>
-          <Text style={{ fontSize: 11, color: COLORS.textSecondary, marginTop: 6 }}>
+          <Text style={{ fontSize: 11, color: colors.text.secondary, marginTop: 6 }}>
             {stats.score >= 80 ? '🔥 ¡Imparable!' :
              stats.score >= 60 ? '💪 Vas bien' :
              stats.score >= 40 ? '⚠️ Puedes mejorar' : '🚨 ¡Modo alerta!'}
@@ -222,19 +203,19 @@ export default function Audit() {
 
           {/* Mini stats */}
           <View style={styles.miniStatsRow}>
-            <View style={[styles.miniStat, { backgroundColor: COLORS.successLight }]}>
+            <View style={[styles.miniStat, { backgroundColor: colors.success.soft }]}>
               <Text style={{ fontSize: 14 }}>🎯</Text>
-              <Text style={[styles.miniStatValue, { color: COLORS.success }]}>{formatMinutes(stats.focusTime)}</Text>
+              <Text style={[styles.miniStatValue, { color: colors.success.DEFAULT }]}>{formatMinutes(stats.focusTime)}</Text>
               <Text style={styles.miniStatLabel}>Enfoque</Text>
             </View>
-            <View style={[styles.miniStat, { backgroundColor: COLORS.dangerLight }]}>
+            <View style={[styles.miniStat, { backgroundColor: colors.danger.soft }]}>
               <Text style={{ fontSize: 14 }}>💀</Text>
-              <Text style={[styles.miniStatValue, { color: COLORS.danger }]}>{formatMinutes(stats.lostTime)}</Text>
+              <Text style={[styles.miniStatValue, { color: colors.danger.DEFAULT }]}>{formatMinutes(stats.lostTime)}</Text>
               <Text style={styles.miniStatLabel}>Perdido</Text>
             </View>
-            <View style={[styles.miniStat, { backgroundColor: COLORS.accentLight }]}>
+            <View style={[styles.miniStat, { backgroundColor: colors.blue.soft }]}>
               <Text style={{ fontSize: 14 }}>📊</Text>
-              <Text style={[styles.miniStatValue, { color: COLORS.accent }]}>{stats.sessionCount}</Text>
+              <Text style={[styles.miniStatValue, { color: colors.blue.DEFAULT }]}>{stats.sessionCount}</Text>
               <Text style={styles.miniStatLabel}>Sesiones</Text>
             </View>
           </View>
@@ -249,18 +230,18 @@ export default function Audit() {
             onPress={() => !timerRunning && setShowFocusPicker(true)}
             style={styles.focusCatBtn}
           >
-            <Text style={{ fontSize: 13, color: COLORS.accent, fontWeight: '600' }}>
+            <Text style={{ fontSize: 13, color: colors.blue.DEFAULT, fontWeight: '600' }}>
               {FOCUS_CATEGORIES.find((c) => c.label === focusCategory)?.emoji || '📚'} {focusCategory} ▾
             </Text>
           </TouchableOpacity>
 
           {/* Timer display */}
-          <View style={[styles.timerCircle, { borderColor: timerRunning ? COLORS.success : COLORS.border }]}>
-            <Text style={[styles.timerText, { color: timerRunning ? COLORS.success : COLORS.text }]}>
+          <View style={[styles.timerCircle, { borderColor: timerRunning ? colors.success.DEFAULT : colors.bg.surface3 }]}>
+            <Text style={[styles.timerText, { color: timerRunning ? colors.success.DEFAULT : colors.text.primary }]}>
               {formatTimer(timerSeconds)}
             </Text>
             {timerRunning && (
-              <Text style={{ fontSize: 10, color: COLORS.success, marginTop: 2 }}>
+              <Text style={{ fontSize: 10, color: colors.success.DEFAULT, marginTop: 2 }}>
                 ● EN SESIÓN
               </Text>
             )}
@@ -294,19 +275,20 @@ export default function Audit() {
             <Text style={styles.distractionBtnTitle}>Registrar Distracción</Text>
             <Text style={styles.distractionBtnSub}>Perdí tiempo en algo...</Text>
           </View>
-          <Text style={{ fontSize: 16, color: COLORS.danger }}>+</Text>
+          <Text style={{ fontSize: 16, color: colors.danger.DEFAULT }}>+</Text>
         </TouchableOpacity>
 
         {/* ══ DISTRACTION RADAR ══ */}
         {distractionRadar.length > 0 && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>🔍 Ladrones de Tiempo</Text>
-            <Text style={{ fontSize: 11, color: COLORS.textSecondary, marginBottom: 10 }}>
-              Tu mayor enemigo: <Text style={{ fontWeight: '700', color: COLORS.danger }}>{stats.topDistraction}</Text>
+            <Text style={{ fontSize: 11, color: colors.text.secondary, marginBottom: 10 }}>
+              Tu mayor enemigo: <Text style={{ fontWeight: '700', color: colors.danger.DEFAULT }}>{stats.topDistraction}</Text>
             </Text>
             {distractionRadar.map(([cat, mins], idx) => {
               const maxMins = distractionRadar[0][1];
               const pct = maxMins > 0 ? (mins / maxMins) * 100 : 0;
+
               // Find matching category config
               const catKey = Object.keys(DISTRACTION_CATEGORIES).find(
                 (k) => DISTRACTION_CATEGORIES[k as DistractionCategory].label === cat
@@ -317,8 +299,8 @@ export default function Audit() {
                 <View key={cat} style={styles.radarItem}>
                   <View style={styles.radarLabel}>
                     <Text style={{ fontSize: 16 }}>{config?.emoji || '❓'}</Text>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.text, marginLeft: 8, flex: 1 }}>{cat}</Text>
-                    <Text style={{ fontSize: 11, fontWeight: '700', color: COLORS.danger }}>{formatMinutes(mins)}</Text>
+                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text, marginLeft: 8, flex: 1 }}>{cat}</Text>
+                    <Text style={{ fontSize: 11, fontWeight: '700', color: colors.danger.DEFAULT }}>{formatMinutes(mins)}</Text>
                   </View>
                   <View style={styles.radarBarBg}>
                     <View
@@ -326,7 +308,7 @@ export default function Audit() {
                         styles.radarBarFill,
                         {
                           width: `${pct}%`,
-                          backgroundColor: config?.color || COLORS.danger,
+                          backgroundColor: config?.color || colors.danger.DEFAULT,
                         },
                       ]}
                     />
@@ -345,20 +327,20 @@ export default function Audit() {
               <View key={entry.id} style={styles.activityItem}>
                 <View style={[
                   styles.activityDot,
-                  { backgroundColor: entry.type === 'focus' ? COLORS.success : COLORS.danger },
+                  { backgroundColor: entry.type === 'focus' ? colors.success.DEFAULT : colors.danger.DEFAULT },
                 ]} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: COLORS.text }}>
+                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text }}>
                     {entry.type === 'focus' ? '🎯' : '💀'} {entry.category}
                   </Text>
                   {entry.note ? (
-                    <Text style={{ fontSize: 10, color: COLORS.textSecondary }}>{entry.note}</Text>
+                    <Text style={{ fontSize: 10, color: colors.text.secondary }}>{entry.note}</Text>
                   ) : null}
                 </View>
                 <Text style={{
                   fontSize: 12,
                   fontWeight: '700',
-                  color: entry.type === 'focus' ? COLORS.success : COLORS.danger,
+                  color: entry.type === 'focus' ? colors.success.DEFAULT : colors.danger.DEFAULT,
                 }}>
                   {entry.type === 'focus' ? '+' : '-'}{formatMinutes(entry.durationMinutes)}
                 </Text>
@@ -368,9 +350,11 @@ export default function Audit() {
         )}
 
         {/* ══ TIP ══ */}
-        <View style={[styles.card, { backgroundColor: COLORS.primaryLight, borderColor: '#FDE68A' }]}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: '#92400E' }}>💡 Insight</Text>
-          <Text style={{ fontSize: 12, color: '#78350F', marginTop: 4, lineHeight: 17 }}>
+        <View style={[styles.card, { backgroundColor: colors.warning.soft, borderColor: colors.warning.DEFAULT }]}>
+          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger.DEFAULT }}>
+            💡 Insight
+          </Text>
+          <Text style={{ fontSize: 12, color: colors.danger.DEFAULT, marginTop: 4, lineHeight: 17 }}>
             {stats.score >= 70
               ? 'Estás en la zona. Cada sesión de enfoque te acerca a tu mejor versión.'
               : stats.lostTime > stats.focusTime
@@ -387,7 +371,7 @@ export default function Audit() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>🚨 Registrar Distracción</Text>
               <TouchableOpacity onPress={() => setShowDistractionModal(false)}>
-                <Text style={{ fontSize: 20, color: COLORS.textSecondary }}>✕</Text>
+                <Text style={{ fontSize: 20, color: colors.text.secondary }}>✕</Text>
               </TouchableOpacity>
             </View>
 
@@ -403,8 +387,8 @@ export default function Audit() {
                     style={[
                       styles.catChip,
                       {
-                        backgroundColor: selected ? cat.color : cat.bg,
-                        borderColor: selected ? cat.color : COLORS.border,
+                        backgroundColor: selected ? cat.color : colors.bg.surface2,
+                        borderColor: selected ? cat.color : colors.bg.surface3,
                       },
                     ]}
                   >
@@ -412,7 +396,7 @@ export default function Audit() {
                     <Text style={{
                       fontSize: 10,
                       fontWeight: '600',
-                      color: selected ? '#FFF' : cat.color,
+                      color: selected ? colors.text.primary : cat.color,
                       marginTop: 2,
                     }}>
                       {cat.label}
@@ -430,12 +414,12 @@ export default function Audit() {
                   onPress={() => setDistractionMinutes(t)}
                   style={[
                     styles.timeChip,
-                    distractionMinutes === t && { backgroundColor: COLORS.danger, borderColor: COLORS.danger },
+                    distractionMinutes === t && { backgroundColor: colors.danger.DEFAULT, borderColor: colors.danger.DEFAULT },
                   ]}
                 >
                   <Text style={[
                     styles.timeChipText,
-                    distractionMinutes === t && { color: '#FFF' },
+                    distractionMinutes === t && { color: colors.text.primary },
                   ]}>
                     {formatMinutes(t)}
                   </Text>
@@ -448,7 +432,7 @@ export default function Audit() {
               value={distractionNote}
               onChangeText={setDistractionNote}
               placeholder="Ej: Scrolleando Instagram..."
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={colors.text.secondary}
               style={styles.noteInput}
             />
 
@@ -468,7 +452,7 @@ export default function Audit() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>🧠 ¿En qué te vas a enfocar?</Text>
               <TouchableOpacity onPress={() => setShowFocusPicker(false)}>
-                <Text style={{ fontSize: 20, color: COLORS.textSecondary }}>✕</Text>
+                <Text style={{ fontSize: 20, color: colors.text.secondary }}>✕</Text>
               </TouchableOpacity>
             </View>
             {FOCUS_CATEGORIES.map((cat) => (
@@ -480,15 +464,15 @@ export default function Audit() {
                 }}
                 style={[
                   styles.focusPickItem,
-                  focusCategory === cat.label && { backgroundColor: COLORS.accentLight },
+                  focusCategory === cat.label && { backgroundColor: colors.blue.soft },
                 ]}
               >
                 <Text style={{ fontSize: 22 }}>{cat.emoji}</Text>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: COLORS.text, marginLeft: 12 }}>
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text, marginLeft: 12 }}>
                   {cat.label}
                 </Text>
                 {focusCategory === cat.label && (
-                  <Text style={{ marginLeft: 'auto', color: COLORS.accent, fontWeight: '700' }}>✓</Text>
+                  <Text style={{ marginLeft: 'auto', color: colors.blue.DEFAULT, fontWeight: '700' }}>✓</Text>
                 )}
               </TouchableOpacity>
             ))}
@@ -503,13 +487,13 @@ export default function Audit() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>📋 Historial</Text>
               <TouchableOpacity onPress={() => setShowHistory(false)}>
-                <Text style={{ fontSize: 20, color: COLORS.textSecondary }}>✕</Text>
+                <Text style={{ fontSize: 20, color: colors.text.secondary }}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView style={{ maxHeight: 400 }}>
               {entries.length === 0 ? (
-                <Text style={{ textAlign: 'center', color: COLORS.textSecondary, marginVertical: 30, fontSize: 13 }}>
+                <Text style={{ textAlign: 'center', color: colors.text.secondary, marginVertical: 30, fontSize: 13 }}>
                   No hay registros en este período
                 </Text>
               ) : (
@@ -517,16 +501,18 @@ export default function Audit() {
                   <View key={entry.id} style={styles.historyItem}>
                     <View style={[
                       styles.historyDot,
-                      { backgroundColor: entry.type === 'focus' ? COLORS.success : COLORS.danger },
+                      { backgroundColor: entry.type === 'focus' ? colors.success.DEFAULT : colors.danger.DEFAULT },
                     ]} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: COLORS.text }}>
+                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text }}>
                         {entry.type === 'focus' ? '🎯 Enfoque' : '💀 Distracción'}: {entry.category}
                       </Text>
-                      <Text style={{ fontSize: 10, color: COLORS.textSecondary }}>
+                      <Text style={{ fontSize: 10, color: colors.text.secondary }}>
                         {new Date(entry.timestamp).toLocaleString('es', {
-                          hour: '2-digit', minute: '2-digit',
-                          day: 'numeric', month: 'short',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          day: 'numeric',
+                          month: 'short',
                         })}
                         {entry.note ? ` — ${entry.note}` : ''}
                       </Text>
@@ -534,7 +520,7 @@ export default function Audit() {
                     <Text style={{
                       fontSize: 13,
                       fontWeight: '700',
-                      color: entry.type === 'focus' ? COLORS.success : COLORS.danger,
+                      color: entry.type === 'focus' ? colors.success.DEFAULT : colors.danger.DEFAULT,
                     }}>
                       {entry.type === 'focus' ? '+' : '-'}{formatMinutes(entry.durationMinutes)}
                     </Text>
@@ -554,7 +540,10 @@ export default function Audit() {
                       {
                         text: 'Borrar',
                         style: 'destructive',
-                        onPress: () => { clearHistory(); setShowHistory(false); },
+                        onPress: () => {
+                          clearHistory();
+                          setShowHistory(false);
+                        },
                       },
                     ]
                   );
@@ -574,99 +563,103 @@ export default function Audit() {
 // ══════ STYLES ══════
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg.base },
-  header: { backgroundColor: colors.brand.warning },
+  header: {
+    backgroundColor: colors.bg.surface1,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.bg.surface3
+  },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  headerTitle: { fontSize: 20, fontWeight: '800', color: '#FFF' },
-  headerSub: { fontSize: 12, color: '#FEF3C7', marginTop: 2 },
+  headerTitle: { fontSize: 20, fontWeight: '800', color: colors.text.primary },
+  headerSub: { fontSize: 12, color: colors.text.secondary, marginTop: 2 },
   historyBtn: {
     width: 36, height: 36, borderRadius: 18,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: colors.white + '10',
     alignItems: 'center', justifyContent: 'center',
   },
   rangeTabs: {
     flexDirection: 'row',
     marginTop: 10,
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: colors.bg.surface2,
     borderRadius: 10,
     padding: 3,
   },
   rangeTab: { flex: 1, paddingVertical: 6, borderRadius: 8, alignItems: 'center' },
-  rangeTabActive: { backgroundColor: '#FFF' },
-  rangeTabText: { fontSize: 12, fontWeight: '600', color: 'rgba(255,255,255,0.7)' },
-  rangeTabTextActive: { color: '#D97706' },
+  rangeTabActive: { backgroundColor: colors.bg.surface1 },
+  rangeTabText: { fontSize: 12, fontWeight: '600', color: colors.text.secondary },
+  rangeTabTextActive: { color: colors.warning.DEFAULT },
 
   scroll: { flex: 1 },
 
   // Card
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface1,
     borderRadius: 14,
     padding: 14,
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: '#E5E7EB',
+    borderColor: colors.bg.surface3,
   },
 
   // Score
   scoreBadge: {
-    width: 90, height: 90, borderRadius: 45,
+    width: 80, height: 80, borderRadius: 40,
     alignItems: 'center', justifyContent: 'center',
   },
-  scoreText: { fontSize: 36, fontWeight: '900' },
+  scoreText: { fontSize: 32, fontWeight: '900' },
 
   miniStatsRow: { flexDirection: 'row', gap: 10, marginTop: 14, width: '100%' },
   miniStat: { flex: 1, borderRadius: 10, padding: 10, alignItems: 'center' },
   miniStatValue: { fontSize: 14, fontWeight: '800', marginTop: 3 },
-  miniStatLabel: { fontSize: 9, color: '#6B7280', marginTop: 1 },
+  miniStatLabel: { fontSize: 9, color: colors.text.secondary, marginTop: 1 },
 
   // Section
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: '#1F2937', marginBottom: 10 },
+  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.text.primary, marginBottom: 10 },
 
   // Focus timer
   focusCatBtn: {
     paddingHorizontal: 14, paddingVertical: 6,
-    backgroundColor: '#EEF2FF', borderRadius: 20, marginBottom: 12,
+    backgroundColor: colors.blue.soft, borderRadius: 20, marginBottom: 12,
   },
   timerCircle: {
-    width: 130, height: 130, borderRadius: 65,
-    borderWidth: 4, alignItems: 'center', justifyContent: 'center',
+    width: 120, height: 120, borderRadius: 60,
+    borderWidth: 2, alignItems: 'center', justifyContent: 'center',
     marginBottom: 14,
   },
-  timerText: { fontSize: 28, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  timerText: { fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
 
   startBtn: {
-    backgroundColor: '#4F46E5',
+    backgroundColor: colors.blue.DEFAULT,
     paddingHorizontal: 30, paddingVertical: 12,
     borderRadius: 12,
   },
-  startBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+  startBtnText: { color: colors.text.primary, fontWeight: '700', fontSize: 14 },
 
   timerActions: { flexDirection: 'row', gap: 10 },
   stopBtn: {
-    backgroundColor: '#10B981',
+    backgroundColor: colors.success.DEFAULT,
     paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12,
   },
-  stopBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+  stopBtnText: { color: colors.text.primary, fontWeight: '700', fontSize: 14 },
   cancelBtn: {
-    backgroundColor: '#F3F4F6',
+    backgroundColor: colors.bg.surface2,
     paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12,
   },
-  cancelBtnText: { color: '#6B7280', fontWeight: '600', fontSize: 13 },
+  cancelBtnText: { color: colors.text.secondary, fontWeight: '600', fontSize: 13 },
 
   // Distraction button
   distractionBtn: {
     flexDirection: 'row', alignItems: 'center',
-    backgroundColor: '#FEF2F2', borderRadius: 14, padding: 14,
-    borderWidth: 1, borderColor: '#FECACA', marginBottom: 10,
+    backgroundColor: colors.danger.soft, borderRadius: 14, padding: 14,
+    borderWidth: 1, borderColor: colors.danger.DEFAULT, marginBottom: 10,
   },
-  distractionBtnTitle: { fontSize: 13, fontWeight: '700', color: '#EF4444' },
-  distractionBtnSub: { fontSize: 11, color: '#B91C1C', marginTop: 1 },
+  distractionBtnTitle: { fontSize: 13, fontWeight: '700', color: colors.danger.DEFAULT },
+  distractionBtnSub: { fontSize: 11, color: colors.danger.DEFAULT, marginTop: 1 },
 
   // Radar
   radarItem: { marginBottom: 10 },
   radarLabel: { flexDirection: 'row', alignItems: 'center', marginBottom: 4 },
   radarBarBg: {
-    height: 6, borderRadius: 3, backgroundColor: '#F3F4F6',
+    height: 6, borderRadius: 3, backgroundColor: colors.bg.surface3,
     overflow: 'hidden',
   },
   radarBarFill: { height: 6, borderRadius: 3 },
@@ -674,7 +667,7 @@ const styles = StyleSheet.create({
   // Activity
   activityItem: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
+    paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: colors.bg.surface3,
   },
   activityDot: { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
 
@@ -684,7 +677,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: colors.bg.surface1,
     borderTopLeftRadius: 24, borderTopRightRadius: 24,
     padding: 18, paddingBottom: 30,
   },
@@ -692,8 +685,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between',
     alignItems: 'center', marginBottom: 16,
   },
-  modalTitle: { fontSize: 17, fontWeight: '800', color: '#1F2937' },
-  modalLabel: { fontSize: 12, fontWeight: '600', color: '#6B7280', marginBottom: 8, marginTop: 4 },
+  modalTitle: { fontSize: 17, fontWeight: '800', color: colors.text.primary },
+  modalLabel: { fontSize: 12, fontWeight: '600', color: colors.text.secondary, marginBottom: 8, marginTop: 4 },
 
   // Category grid
   catGrid: {
@@ -708,23 +701,23 @@ const styles = StyleSheet.create({
   timePresets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   timeChip: {
     paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10,
-    borderWidth: 1, borderColor: '#E5E7EB', backgroundColor: '#F9FAFB',
+    borderWidth: 1, borderColor: colors.bg.surface3, backgroundColor: colors.bg.surface2,
   },
-  timeChipText: { fontSize: 12, fontWeight: '600', color: '#374151' },
+  timeChipText: { fontSize: 12, fontWeight: '600', color: colors.text.primary },
 
   // Note input
   noteInput: {
-    borderWidth: 1, borderColor: '#E5E7EB', borderRadius: 10,
-    padding: 10, fontSize: 13, color: '#1F2937', marginBottom: 14,
-    backgroundColor: '#F9FAFB',
+    borderWidth: 1, borderColor: colors.bg.surface3, borderRadius: 10,
+    padding: 10, fontSize: 13, color: colors.text.primary, marginBottom: 14,
+    backgroundColor: colors.bg.surface2,
   },
 
   // Submit
   submitBtn: {
-    backgroundColor: '#EF4444', borderRadius: 12,
+    backgroundColor: colors.danger.DEFAULT, borderRadius: 12,
     paddingVertical: 13, alignItems: 'center',
   },
-  submitBtnText: { color: '#FFF', fontWeight: '700', fontSize: 14 },
+  submitBtnText: { color: colors.text.primary, fontWeight: '700', fontSize: 14 },
 
   // Focus category picker
   focusPickItem: {
@@ -736,12 +729,12 @@ const styles = StyleSheet.create({
   // History
   historyItem: {
     flexDirection: 'row', alignItems: 'center',
-    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#F3F4F6',
+    paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: colors.bg.surface3,
   },
   historyDot: { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
   clearBtn: {
     marginTop: 12, paddingVertical: 10, alignItems: 'center',
-    borderRadius: 10, backgroundColor: '#FEF2F2',
+    borderRadius: 10, backgroundColor: colors.danger.soft,
   },
-  clearBtnText: { fontSize: 12, fontWeight: '600', color: '#EF4444' },
+  clearBtnText: { fontSize: 12, fontWeight: '600', color: colors.danger.DEFAULT },
 });

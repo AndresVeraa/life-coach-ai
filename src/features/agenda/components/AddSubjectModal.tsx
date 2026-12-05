@@ -306,7 +306,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
           <Text style={styles.headerTitle}>{isEditing ? 'Editar Materia' : 'Nueva Materia'}</Text>
           <TouchableOpacity onPress={handleSubmit} activeOpacity={0.8}>
             <LinearGradient
-              colors={[colors.brand.primary, colors.brand.health]}
+              colors={[colors.brand.primary, colors.brand.accent]}
               start={{ x: 0, y: 0 }}
               end={{ x: 1, y: 0 }}
               style={styles.saveButton}
