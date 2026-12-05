@@ -7,7 +7,6 @@ import {
   PanResponder,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,10 +14,12 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SleepQuality, SleepRecord, WeeklyPoint, useHealthStore } from './health.store';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/ThemeContext';
+import type { ColorPalette } from '@/theme/tokens';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -63,7 +64,7 @@ function formatDuration(hours: number): string {
   return `${fullHours} horas ${minutes} minutos`;
 }
 
-function getDurationColor(hours: number): string {
+function getDurationColor(colors: ColorPalette, hours: number): string {
   if (hours >= 7) return colors.success.DEFAULT;
   if (hours >= 5) return colors.warning.DEFAULT;
   return colors.danger.DEFAULT;
@@ -79,7 +80,7 @@ function getQualityFromPoint(point: WeeklyPoint): SleepQuality | null {
   return 'malo';
 }
 
-function getBarColor(point: WeeklyPoint): string {
+function getBarColor(colors: ColorPalette, point: WeeklyPoint): string {
   const quality = getQualityFromPoint(point);
   if (!quality) return colors.bg.surface3;
 
@@ -108,7 +109,7 @@ function formatDateLong(isoDate: string): string {
   });
 }
 
-function getTrendMeta(direction: 'mejorando' | 'empeorando' | 'estable') {
+function getTrendMeta(colors: ColorPalette, direction: 'mejorando' | 'empeorando' | 'estable') {
   if (direction === 'mejorando') return { arrow: '↑', color: colors.success.DEFAULT };
   if (direction === 'empeorando') return { arrow: '↓', color: colors.danger.DEFAULT };
   return { arrow: '→', color: colors.text.secondary };
@@ -119,17 +120,19 @@ type TooltipState = {
   point: WeeklyPoint;
 };
 
-const QUALITY_META: Record<SleepQuality, { label: string; emoji: string; color: string }> = {
+const makeQualityMeta = (colors: ColorPalette): Record<SleepQuality, { label: string; emoji: string; color: string }> => ({
   malo: { label: 'Malo', emoji: '😴', color: colors.danger.DEFAULT },
   regular: { label: 'Regular', emoji: '😐', color: colors.warning.DEFAULT },
   bueno: { label: 'Bueno', emoji: '🙂', color: colors.success.DEFAULT },
   excelente: { label: 'Excelente', emoji: '😊', color: colors.success.DEFAULT },
-};
+});
 
 const SwipeableHistoryItem: React.FC<{
   record: SleepRecord;
   onDelete: (id: string) => void;
 }> = ({ record, onDelete }) => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const translateX = useRef(new Animated.Value(0)).current;
 
   const panResponder = useRef(
@@ -170,7 +173,7 @@ const SwipeableHistoryItem: React.FC<{
     })
   ).current;
 
-  const qualityMeta = QUALITY_META[record.quality];
+  const qualityMeta = makeQualityMeta(colors)[record.quality];
 
   return (
     <View style={styles.historyItemWrap}>
@@ -206,6 +209,9 @@ const SwipeableHistoryItem: React.FC<{
 };
 
 export const HealthScreen: React.FC = () => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const QUALITY_META = useMemo(() => makeQualityMeta(colors), [colors]);
   const {
     sleepRecords,
     sleepStats,
@@ -239,7 +245,7 @@ export const HealthScreen: React.FC = () => {
 
   const weeklyData = getWeeklyData();
   const history = getSleepHistory(showAllHistory ? 14 : 5);
-  const trendMeta = getTrendMeta(sleepStats.trendDirection);
+  const trendMeta = getTrendMeta(colors, sleepStats.trendDirection);
 
   const durationHours = useMemo(
     () => calculateDurationHours(bedTime, wakeTime),
@@ -317,14 +323,13 @@ export const HealthScreen: React.FC = () => {
   const dashCount = Math.floor(graphWidth / 10);
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right']}>
       <ScrollView
         style={styles.container}
         contentContainerStyle={styles.contentContainer}
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          <Text style={styles.title}>Salud & Sueño</Text>
           <View style={styles.subtitleRow}>
             <Text
               style={[
@@ -467,7 +472,7 @@ export const HealthScreen: React.FC = () => {
                         styles.bar,
                         {
                           height: animatedHeight,
-                          backgroundColor: getBarColor(point),
+                          backgroundColor: getBarColor(colors, point),
                         },
                       ]}
                     />
@@ -533,12 +538,12 @@ export const HealthScreen: React.FC = () => {
               <View
                 style={[
                   styles.previewBox,
-                  { backgroundColor: `${getDurationColor(durationHours)}22` },
+                  { backgroundColor: `${getDurationColor(colors, durationHours)}22` },
                 ]}
               >
                 <Text style={[
                   styles.previewText,
-                  { color: getDurationColor(durationHours) }
+                  { color: getDurationColor(colors, durationHours) }
                 ]} numberOfLines={1}>
                   🌙 {formatDuration(durationHours)}
                 </Text>
@@ -657,7 +662,8 @@ export const HealthScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ColorPalette) =>
+  StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.bg.base,
@@ -668,11 +674,11 @@ const styles = StyleSheet.create({
   },
   contentContainer: {
     paddingHorizontal: 16,
-    paddingBottom: 100,
+    paddingBottom: 32,
   },
 
   header: {
-    marginTop: 8,
+    marginTop: 12,
     marginBottom: 14,
   },
   title: {
@@ -710,7 +716,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border.default,
     borderRadius: 16,
     padding: 14,
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOpacity: 0.25,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
@@ -723,7 +729,7 @@ const styles = StyleSheet.create({
   },
   statLabel: {
     marginTop: 8,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     letterSpacing: 0.9,
     textTransform: 'uppercase',
@@ -780,7 +786,7 @@ const styles = StyleSheet.create({
   },
   avgBadgeText: {
     color: colors.text.primary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
   },
 
@@ -830,7 +836,7 @@ const styles = StyleSheet.create({
   dayLabel: {
     marginTop: 8,
     color: colors.text.secondary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
   tooltip: {
@@ -850,7 +856,7 @@ const styles = StyleSheet.create({
   },
   tooltipText: {
     color: colors.text.primary,
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
   },
 
@@ -1029,7 +1035,7 @@ const styles = StyleSheet.create({
   },
   historyQualityChipText: {
     color: colors.text.primary,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   historyNotes: {

@@ -18,6 +18,10 @@ export interface CoachMessageItem {
   role: 'user' | 'system' | 'assistant';
   createdAt: number;
   actions?: ActionResult[];   // Acciones ejecutadas por la IA en este mensaje
+  /** Respuesta fallida: se muestra como error con "Reintentar" y no entra al historial */
+  isError?: boolean;
+  /** Mensaje del usuario a reenviar al reintentar */
+  retryText?: string;
 }
 
 export interface CoachStore {
@@ -26,7 +30,10 @@ export interface CoachStore {
 
   addMessage: (text: string, role: 'user' | 'system' | 'assistant', actions?: ActionResult[]) => void;
   askCoach: (userMessage: string) => Promise<void>;
+  /** Quita el error y su pregunta, y vuelve a preguntar */
+  retryMessage: (errorMessageId: string) => Promise<void>;
   clearChat: () => void;
+  addErrorMessage: (text: string, retryText: string) => void;
   setLoading: (loading: boolean) => void;
 }
 
@@ -117,7 +124,7 @@ export const useCoachStore = create<CoachStore>()(
           const allMsgs = get().messages;
           const history = allMsgs
             .slice(-21, -1) // Últimos 20 ANTERIORES al que acabamos de agregar
-            .filter((m) => m.role !== 'system')
+            .filter((m) => m.role !== 'system' && !m.isError)
             .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text }));
 
           // 3. Llamar a Gemini con historial
@@ -135,13 +142,41 @@ export const useCoachStore = create<CoachStore>()(
           }
 
           // 5. Agregar respuesta del coach
-          get().addMessage(response.text, 'assistant', actions);
+          if (response.isError) {
+            get().addErrorMessage(response.text, userMessage);
+          } else {
+            get().addMessage(response.text, 'assistant', actions);
+          }
         } catch (error) {
           console.error('Error en askCoach:', error);
-          get().addMessage('❌ Error inesperado. Verifica tu conexión a internet.', 'assistant');
+          get().addErrorMessage('No pude responder ahora. Revisa tu conexión e inténtalo de nuevo.', userMessage);
         } finally {
           set({ isLoading: false });
         }
+      },
+
+      addErrorMessage: (text: string, retryText: string) => {
+        const message: CoachMessageItem = {
+          id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+          text,
+          role: 'assistant',
+          createdAt: Date.now(),
+          isError: true,
+          retryText,
+        };
+        set((state) => ({ messages: [...state.messages, message] }));
+      },
+
+      retryMessage: async (errorMessageId: string) => {
+        const msgs = get().messages;
+        const idx = msgs.findIndex((m) => m.id === errorMessageId);
+        const errMsg = msgs[idx];
+        if (idx < 0 || !errMsg?.retryText || get().isLoading) return;
+        // Quitar el error y la pregunta original (askCoach la vuelve a agregar)
+        const prev = msgs[idx - 1];
+        const removeIds = new Set([errMsg.id, ...(prev?.role === 'user' && prev.text === errMsg.retryText ? [prev.id] : [])]);
+        set({ messages: msgs.filter((m) => !removeIds.has(m.id)) });
+        await get().askCoach(errMsg.retryText);
       },
 
       clearChat: () => set({ messages: [] }),

@@ -17,6 +17,8 @@ export interface ToolCall {
 
 export interface AIResponse {
   text: string;
+  /** true si no hubo respuesta de la IA (red, límite, sesión): la UI ofrece Reintentar */
+  isError?: boolean;
   toolCalls?: ToolCall[];
 }
 
@@ -68,7 +70,7 @@ export const sendMessageToGemini = async (
 ): Promise<AIResponse> => {
   const accessToken = await useAuthStore.getState().getAccessToken();
   if (!accessToken) {
-    return { text: '🔒 Inicia sesión de nuevo para hablar con tu Coach.' };
+    return { text: '🔒 Inicia sesión de nuevo para hablar con tu Coach.', isError: true };
   }
 
   try {
@@ -166,6 +168,6 @@ export const sendMessageToGemini = async (
       errorMsg = '📡 Sin conexión a internet.';
     }
 
-    return { text: errorMsg };
+    return { text: errorMsg, isError: true };
   }
 };

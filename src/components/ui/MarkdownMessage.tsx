@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import Markdown from 'react-native-markdown-display';
-import { colors, radius, spacing } from '@/theme/tokens';
+import { radius, spacing } from '@/theme/tokens';
+import type { ColorPalette } from '@/theme/tokens';
+import { useTheme } from '@/theme/ThemeContext';
 
 interface MarkdownMessageProps {
   text: string;
@@ -16,6 +18,9 @@ const monospaceFamily = Platform.select({
 
 export default function MarkdownMessage({ text, role }: MarkdownMessageProps) {
   const isUser = role === 'user';
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const markdownStyles = useMemo(() => makeMarkdownStyles(colors), [colors]);
 
   return (
     <View style={[styles.bubble, isUser ? styles.userBubble : styles.assistantBubble]}>
@@ -24,7 +29,8 @@ export default function MarkdownMessage({ text, role }: MarkdownMessageProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ColorPalette) =>
+  StyleSheet.create({
   bubble: {
     borderRadius: radius.lg,
     paddingHorizontal: spacing.md,
@@ -40,7 +46,8 @@ const styles = StyleSheet.create({
   },
 });
 
-const markdownStyles = StyleSheet.create({
+const makeMarkdownStyles = (colors: ColorPalette) =>
+  StyleSheet.create({
   body: {
     color: colors.text.primary,
     fontSize: 13,

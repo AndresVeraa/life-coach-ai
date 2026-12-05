@@ -115,7 +115,7 @@ function YoNavigator() {
     <YoStack.Navigator screenOptions={headerOptions}>
       <YoStack.Screen name="YoHome" component={YoScreen} options={{ headerShown: false }} />
       <YoStack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Editar perfil' }} />
-      <YoStack.Screen name="Health" component={Health} options={{ title: 'Salud' }} />
+      <YoStack.Screen name="Health" component={Health} options={{ title: 'Salud y sueño' }} />
       <YoStack.Screen name="Analytics" component={AnalyticsScreen} options={{ title: 'Analítica' }} />
       <YoStack.Screen name="Audit" component={Audit} options={{ title: 'Auditoría de distracciones' }} />
       <YoStack.Screen name="UniversitySchedule" component={UniversityScheduleScreen} options={{ title: 'Universidad' }} />

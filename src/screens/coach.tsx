@@ -8,12 +8,12 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  StatusBar,
   useWindowDimensions,
 } from 'react-native';
 import MarkdownMessage from '@/components/ui/MarkdownMessage';
 import { useCoachStore, ActionResult, CoachMessageItem } from '@/features/coach/coach.store';
-import { colors } from '@/theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '@/theme/ThemeContext';
 
 // ── Quick suggestions ──
 const QUICK_PROMPTS = [
@@ -24,7 +24,9 @@ const QUICK_PROMPTS = [
 ];
 
 // ── Action Badge ──
-const ActionBadge = ({ action }: { action: ActionResult }) => (
+const ActionBadge = ({ action }: { action: ActionResult }) => {
+  const { colors } = useTheme();
+  return (
   <View
     style={{
       flexDirection: 'row',
@@ -43,7 +45,7 @@ const ActionBadge = ({ action }: { action: ActionResult }) => (
     <Text
       style={{
         fontSize: 12,
-        color: action.success ? colors.success.DEFAULT : colors.danger.DEFAULT,
+        color: action.success ? colors.success.text : colors.danger.text,
         fontWeight: '600',
         flex: 1,
       }}
@@ -51,16 +53,18 @@ const ActionBadge = ({ action }: { action: ActionResult }) => (
       {action.label}
     </Text>
   </View>
-);
+  );
+};
 
 // ── Empty State ──
 
 export default function Coach() {
   const { width } = useWindowDimensions();
-  const { messages, isLoading, askCoach, clearChat } = useCoachStore();
+  const { messages, isLoading, askCoach, clearChat, retryMessage } = useCoachStore();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   const [input, setInput] = useState('');
   const flatListRef = useRef<FlatList>(null);
-  const statusH = StatusBar.currentHeight ?? 0;
 
   useEffect(() => {
     if (messages.length > 0) {
@@ -105,12 +109,47 @@ export default function Coach() {
               marginTop: 2,
             }}
           >
-            <Text style={{ fontSize: 13 }}>🤖</Text>
+            <Text style={{ fontSize: 13 }} accessibilityElementsHidden importantForAccessibility="no">🤖</Text>
           </View>
         )}
 
         <View style={{ maxWidth: '78%', flexShrink: 1 }}>
-          <MarkdownMessage text={item.text} role={isUser ? 'user' : 'assistant'} />
+          {item.isError ? (
+            <View
+              accessibilityRole="alert"
+              style={{
+                backgroundColor: colors.danger.soft,
+                borderColor: colors.danger.DEFAULT,
+                borderWidth: 1,
+                borderRadius: 14,
+                padding: 12,
+              }}
+            >
+              <Text style={{ color: colors.text.primary, fontSize: 15, lineHeight: 22 }}>{item.text}</Text>
+              {item.retryText ? (
+                <TouchableOpacity
+                  onPress={() => retryMessage(item.id)}
+                  disabled={isLoading}
+                  accessibilityRole="button"
+                  accessibilityLabel="Reintentar mensaje"
+                  style={{
+                    marginTop: 8,
+                    minHeight: 44,
+                    alignSelf: 'flex-start',
+                    justifyContent: 'center',
+                    paddingHorizontal: 14,
+                    borderRadius: 10,
+                    borderWidth: 1.5,
+                    borderColor: colors.danger.text,
+                  }}
+                >
+                  <Text style={{ color: colors.danger.text, fontSize: 15, fontWeight: '600' }}>Reintentar</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          ) : (
+            <MarkdownMessage text={item.text} role={isUser ? 'user' : 'assistant'} />
+          )}
 
           {item.actions &&
             item.actions.map((action: ActionResult, idx: number) => (
@@ -119,8 +158,8 @@ export default function Coach() {
 
           <Text
             style={{
-              color: isUser ? colors.brand.primary : colors.text.secondary,
-              fontSize: 10,
+              color: colors.text.secondary,
+              fontSize: 12,
               marginTop: 4,
               textAlign: isUser ? 'right' : 'left',
               paddingHorizontal: 4,
@@ -180,7 +219,9 @@ export default function Coach() {
           <TouchableOpacity
             key={i}
             onPress={() => handleQuick(q.text)}
+            accessibilityRole="button"
             style={{
+              minHeight: 48,
               flexDirection: 'row',
               alignItems: 'center',
               backgroundColor: colors.bg.surface2,
@@ -196,7 +237,7 @@ export default function Coach() {
             <Text style={{ fontSize: 13, color: colors.text.primary, flex: 1 }}>
               {q.text}
             </Text>
-            <Text style={{ fontSize: 11, color: colors.text.tertiary }}>
+            <Text style={{ fontSize: 13, color: colors.text.tertiary }}>
               →
             </Text>
           </TouchableOpacity>
@@ -214,8 +255,8 @@ export default function Coach() {
       {/* Header */}
       <View
         style={{
-          backgroundColor: colors.brand.primary,
-          paddingTop: statusH + 12,
+          backgroundColor: colors.header.brandBg,
+          paddingTop: insets.top + 12,
           paddingBottom: 14,
           paddingHorizontal: 16,
           flexDirection: 'row',
@@ -224,24 +265,32 @@ export default function Coach() {
         }}
       >
         <View>
-          <Text style={{ fontSize: 22, fontWeight: '800', color: colors.text.primary }}>
+          <Text
+            style={{ fontSize: 22, fontWeight: '700', color: colors.header.onBrandBg }}
+            accessibilityRole="header"
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.3}
+          >
             🤖 Coach IA
           </Text>
-          <Text style={{ fontSize: 11, color: colors.text.secondary, marginTop: 2 }}>
-            Gemini 2.5 Flash · Puede agendar y crear hábitos
+          <Text style={{ fontSize: 13, color: colors.header.onBrandBg, opacity: 0.85, marginTop: 2 }} numberOfLines={1}>
+            Puede agendar y crear hábitos
           </Text>
         </View>
         {messages.length > 0 && (
           <TouchableOpacity
             onPress={clearChat}
+            accessibilityRole="button"
+            accessibilityLabel="Limpiar conversación"
             style={{
               backgroundColor: 'rgba(255,255,255,0.15)',
               borderRadius: 8,
-              paddingHorizontal: 10,
-              paddingVertical: 6,
+              paddingHorizontal: 12,
+              minHeight: 44,
+              justifyContent: 'center',
             }}
           >
-            <Text style={{ color: colors.text.primary, fontSize: 11, fontWeight: '600' }}>
+            <Text style={{ color: colors.header.onBrandBg, fontSize: 13, fontWeight: '600' }}>
               Limpiar
             </Text>
           </TouchableOpacity>
@@ -302,7 +351,8 @@ export default function Coach() {
               borderRadius: 20,
               paddingHorizontal: 16,
               paddingVertical: 10,
-              fontSize: 14,
+              fontSize: 15,
+              minHeight: 48,
               maxHeight: 100,
               color: colors.text.primary,
             }}
@@ -318,16 +368,18 @@ export default function Coach() {
           <TouchableOpacity
             onPress={handleSend}
             disabled={isLoading || !input.trim()}
+            accessibilityRole="button"
+            accessibilityLabel="Enviar mensaje"
             style={{
               backgroundColor: isLoading || !input.trim() ? colors.bg.surface3 : colors.brand.primary,
-              width: 40,
-              height: 40,
-              borderRadius: 20,
+              width: 48,
+              height: 48,
+              borderRadius: 24,
               justifyContent: 'center',
               alignItems: 'center',
             }}
           >
-            <Text style={{ color: colors.text.primary, fontSize: 18, fontWeight: '700' }}>↑</Text>
+            <Text style={{ color: isLoading || !input.trim() ? colors.text.tertiary : colors.on.brand, fontSize: 18, fontWeight: '700' }}>↑</Text>
           </TouchableOpacity>
         </View>
       </View>
