@@ -9,7 +9,8 @@ import {
   setupNotificationListeners,
 } from './src/services/notifications/notificationService';
 import { registerBackgroundSync } from './src/services/background/backgroundSync';
-import { syncManager } from './src/services/sync/syncManager';
+import { cloudSync } from './src/services/sync/cloudSync';
+import { useAuthStore } from './src/features/auth/auth.store';
 
 interface StartupErrorBoundaryState {
   hasError: boolean;
@@ -68,6 +69,7 @@ export default function App() {
 
   const appState = useRef(AppState.currentState);
   const cleanupListenersRef = useRef<(() => void) | null>(null);
+  const unsubscribeAuthRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     // Validar configuración al startup
@@ -111,7 +113,8 @@ export default function App() {
         cleanupListenersRef.current();
       }
       // Destruir sync manager
-      syncManager.destroy();
+      cloudSync.stop();
+      unsubscribeAuthRef.current?.();
     };
   }, []);
 
@@ -119,15 +122,18 @@ export default function App() {
     const config = getConfig();
 
     try {
-      // 1. Inicializar sync manager (solo si hay credenciales de Supabase)
+      // 1. Respaldo en la nube: arrancar cuando haya usuario (y en cada cambio de usuario)
       if (config.env.SUPABASE_URL && config.env.SUPABASE_ANON_KEY) {
-        syncManager.initialize();
-        
-        if (config.env.DEBUG_MODE) {
-          console.log('[App] Sync manager inicializado');
+        unsubscribeAuthRef.current = useAuthStore.subscribe((state, prev) => {
+          if (state.user?.id && state.user.id !== prev.user?.id) {
+            void cloudSync.start();
+          }
+        });
+        if (useAuthStore.getState().user?.id) {
+          void cloudSync.start();
         }
       } else {
-        console.log('[App] Sync manager no inicializado (faltan credenciales Supabase)');
+        console.log('[App] Sync en la nube desactivada (faltan credenciales Supabase)');
       }
       
       // 2. Solicitar permisos de notificaciones
@@ -184,10 +190,13 @@ export default function App() {
         console.log('[App] App activa, sincronizando...');
       }
       
-      // Solo sincronizar si hay credenciales de Supabase
-      if (config.env.SUPABASE_URL && config.env.SUPABASE_ANON_KEY) {
-        syncManager.syncAll();
+      // Traer cambios hechos en otro dispositivo
+      if (config.env.SUPABASE_URL && config.env.SUPABASE_ANON_KEY && useAuthStore.getState().user?.id) {
+        void cloudSync.start();
       }
+    } else if (nextAppState.match(/inactive|background/)) {
+      // Subir lo pendiente antes de que el sistema suspenda la app
+      void cloudSync.flush();
     }
     
     appState.current = nextAppState;

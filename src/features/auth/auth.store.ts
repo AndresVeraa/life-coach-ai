@@ -60,6 +60,25 @@ interface AuthState {
 }
 
 // ============================================
+// HOOKS DE LOGOUT (los registra cloudSync sin crear import circular)
+// ============================================
+
+type LogoutHook = () => Promise<void> | void;
+const beforeLogoutHooks: LogoutHook[] = [];
+const afterLogoutHooks: LogoutHook[] = [];
+
+/** Se ejecuta antes de cerrar sesión, con el token aún vigente (p. ej. subir cambios pendientes). */
+export const registerBeforeLogout = (fn: LogoutHook) => { beforeLogoutHooks.push(fn); };
+/** Se ejecuta después de limpiar AsyncStorage (p. ej. reiniciar stores en memoria). */
+export const registerAfterLogout = (fn: LogoutHook) => { afterLogoutHooks.push(fn); };
+
+const runHooks = async (hooks: LogoutHook[]) => {
+  for (const fn of hooks) {
+    try { await fn(); } catch (err) { console.error('[Auth] Error en hook de logout:', err); }
+  }
+};
+
+// ============================================
 // SECURE STORE KEYS
 // ============================================
 
@@ -170,13 +189,18 @@ const extractTokensFromSession = (session: Session): AuthTokens => {
  */
 const clearDomainStoresOnLogout = async (): Promise<void> => {
   const config = getConfig();
+  // Deben coincidir con los `name` de persist de cada store
   const keysToRemove = [
-    'tasks-storage',
-    'tasks-pro-v2-storage',
+    'tasks-v2-storage',
+    'tasks-storage',          // legado
+    'tasks-pro-v2-storage',   // legado
+    'tasks-store',            // legado (store/useTasksStore)
+    'schedule-storage',
     'coach-chat-v2-storage',
     'analytics-store',
     'audit-analytics-v2-storage',
     'university-storage',
+    'sync-queue-storage',     // cola de la sync anterior, ya no se usa
   ];
 
   try {
@@ -357,7 +381,8 @@ export const useAuthStore = create<AuthState>()(
             console.error('[Auth] Error refrescando sesión:', error.message);
             
             // Si el refresh token es inválido, limpiar sesión
-            if (error.message.includes('invalid') || error.message.includes('expired')) {
+            const msg = error.message.toLowerCase();
+            if (msg.includes('invalid') || msg.includes('expired') || msg.includes('not found')) {
               await clearTokensFromSecureStore();
               set({
                 user: null,
@@ -656,6 +681,9 @@ export const useAuthStore = create<AuthState>()(
             console.log('[Auth] Logout...');
           }
 
+          // Subir cambios pendientes antes de perder el token
+          await runHooks(beforeLogoutHooks);
+
           const supabase = getAnonSupabaseClient();
           const { error } = await supabase.auth.signOut();
 
@@ -668,6 +696,7 @@ export const useAuthStore = create<AuthState>()(
 
           // Limpiar stores de dominio (con preferencias de health preservadas)
           await clearDomainStoresOnLogout();
+          await runHooks(afterLogoutHooks);
 
           set({ user: null, session: null, tokens: null, isAuthenticated: false, error: null });
           
@@ -681,6 +710,7 @@ export const useAuthStore = create<AuthState>()(
           // Aún así limpiar estado local
           await clearTokensFromSecureStore();
           await clearDomainStoresOnLogout();
+          await runHooks(afterLogoutHooks);
           set({ user: null, session: null, tokens: null, isAuthenticated: false, error: message });
         } finally {
           set({ isLoading: false });

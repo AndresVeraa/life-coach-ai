@@ -4,6 +4,9 @@
 -- Ejecutar en Supabase SQL Editor
 -- ============================================================
 
+-- ⚠️  ADVERTENCIA: este bloque BORRA todas las tablas y sus datos.
+-- Solo para instalar desde cero. NUNCA lo vuelvas a ejecutar en un proyecto con usuarios.
+-- Para cambios posteriores usa migraciones nuevas (003+) que no borren datos.
 -- ── 0. Limpiar esquema anterior ────────────────────────────
 drop table if exists public.sync_metadata cascade;
 drop table if exists public.audit_sessions cascade;

@@ -48,40 +48,16 @@ TaskManager.defineTask(BACKGROUND_SYNC_TASK, async () => {
     }
 
     // 2. Importar syncManager dinámicamente para evitar circular dependency
-    const { syncManager } = await import('@/services/sync/syncManager');
-    const { useSyncQueue } = await import('@/services/sync/syncQueue');
-
-    // 3. Verificar si hay operaciones pendientes
-    const { getPendingOperations } = useSyncQueue.getState();
-    const pendingOps = getPendingOperations();
-
-    if (pendingOps.length === 0) {
-      if (config.env.DEBUG_MODE) {
-        console.log(`[${timestamp}] [BackgroundSync] Sin operaciones pendientes`);
-      }
-      return BackgroundFetch.BackgroundFetchResult.NoData;
-    }
+    // Subir al respaldo en la nube los stores con cambios pendientes.
+    // Si la app está en modo headless y no hay sesión cargada, flush no hace nada.
+    const { cloudSync } = await import('@/services/sync/cloudSync');
+    const pushed = await cloudSync.flush();
 
     if (config.env.DEBUG_MODE) {
-      console.log(
-        `[${timestamp}] [BackgroundSync] Sincronizando ${pendingOps.length} operaciones...`
-      );
+      console.log(`[${timestamp}] [BackgroundSync] Completado: ${pushed ? 'cambios subidos' : 'sin cambios'}`);
     }
 
-    // 4. Ejecutar sincronización
-    await syncManager.syncAll();
-
-    // 5. Verificar resultado
-    const remainingOps = getPendingOperations();
-    const syncedCount = pendingOps.length - remainingOps.length;
-
-    if (config.env.DEBUG_MODE) {
-      console.log(
-        `[${timestamp}] [BackgroundSync] Completado: ${syncedCount} sincronizadas, ${remainingOps.length} pendientes`
-      );
-    }
-
-    return syncedCount > 0
+    return pushed
       ? BackgroundFetch.BackgroundFetchResult.NewData
       : BackgroundFetch.BackgroundFetchResult.NoData;
   } catch (error) {
