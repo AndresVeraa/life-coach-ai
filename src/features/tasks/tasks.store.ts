@@ -59,6 +59,52 @@ export const CATEGORY_CONFIG: Record<
   hidratacion: { label: 'Hidratación', icon: '💧', color: '#0891b2', bg: '#ecfeff', gradient: '#a5f3fc' },
 };
 
+// ── Colores por tema (contraste AA) ────────────────────────────
+// Los *_CONFIG de arriba guardan etiqueta e icono. Para pintar, usa
+// getCategoryConfig(isDark) / getPriorityConfig(isDark): `color` llega a
+// 4,5:1 como texto sobre base y surface1-3 (y sobre `bg`, un tinte del 12 %)
+// en cada modo; `onFill` es el texto sobre un relleno sólido de `color`.
+type Tone = { light: string; dark: string };
+
+const CATEGORY_TONES: Record<Category, Tone> = {
+  cuerpo:      { light: '#9A3412', dark: '#FB923C' },
+  mente:       { light: '#6D28D9', dark: '#C4B5FD' },
+  carrera:     { light: '#1D4ED8', dark: '#93C5FD' },
+  alma:        { light: '#991B1B', dark: '#FCA5A5' },
+  deporte:     { light: '#065F46', dark: '#34D399' },
+  cuidado:     { light: '#9D174D', dark: '#F9A8D4' },
+  hidratacion: { light: '#155E75', dark: '#22D3EE' },
+};
+
+const PRIORITY_TONES: Record<Priority, Tone> = {
+  urgent: { light: '#991B1B', dark: '#FCA5A5' },
+  medium: { light: '#92400E', dark: '#FBBF24' },
+  normal: { light: '#1D4ED8', dark: '#93C5FD' },
+};
+
+export type ThemedSwatch = { color: string; bg: string; gradient: string; onFill: string };
+
+const swatch = (tone: Tone, isDark: boolean): ThemedSwatch => {
+  const color = isDark ? tone.dark : tone.light;
+  return { color, bg: color + '1F', gradient: color + '59', onFill: isDark ? '#0F172A' : '#FFFFFF' };
+};
+
+export const getCategoryConfig = (isDark: boolean) =>
+  Object.fromEntries(
+    (Object.keys(CATEGORY_CONFIG) as Category[]).map((k) => [
+      k,
+      { label: CATEGORY_CONFIG[k].label, icon: CATEGORY_CONFIG[k].icon, ...swatch(CATEGORY_TONES[k], isDark) },
+    ])
+  ) as Record<Category, { label: string; icon: string } & ThemedSwatch>;
+
+export const getPriorityConfig = (isDark: boolean) =>
+  Object.fromEntries(
+    (Object.keys(PRIORITY_CONFIG) as Priority[]).map((k) => [
+      k,
+      { label: PRIORITY_CONFIG[k].label, icon: PRIORITY_CONFIG[k].icon, ...swatch(PRIORITY_TONES[k], isDark) },
+    ])
+  ) as Record<Priority, { label: string; icon: string } & ThemedSwatch>;
+
 export const CATEGORIES: Category[] = ['cuerpo', 'mente', 'carrera', 'alma', 'deporte', 'cuidado', 'hidratacion'];
 
 export const FREQUENCY_CONFIG: Record<Frequency, { label: string; icon: string }> = {

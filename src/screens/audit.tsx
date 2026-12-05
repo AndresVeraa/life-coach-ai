@@ -573,7 +573,7 @@ const makeStyles = (colors: ColorPalette) =>
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerSub: { fontSize: 13, color: colors.text.secondary, marginTop: 2 },
   historyBtn: {
-    width: 44, height: 44, borderRadius: 22,
+    width: 48, height: 48, borderRadius: 24,
     backgroundColor: colors.bg.surface2,
     alignItems: 'center', justifyContent: 'center',
   },

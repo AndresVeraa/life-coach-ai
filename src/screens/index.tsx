@@ -18,7 +18,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useScheduleStore, SCHEDULE_COLORS } from '../store/schedule.store';
 import type { ScheduleBlock, BlockNote } from '../store/schedule.store';
-import { useTasksStore, PRIORITY_CONFIG as TASK_PRIORITY, CATEGORY_CONFIG, timeToDecimal } from '@/features/tasks/tasks.store';
+import { useTasksStore, getPriorityConfig, getCategoryConfig, timeToDecimal } from '@/features/tasks/tasks.store';
 import { useHealthStore } from '../features/health/health.store';
 import { useClasesParaTimeline, ClaseTimeline, useUniversityStats, useProximaClase, ClaseHoy } from '../features/agenda/hooks/useClasesHoy';
 import { useUniversityStore, useDaysUntilNextEvaluation } from '../features/agenda/university.store';
@@ -55,7 +55,9 @@ const rs = (base: number, w: number) => {
 };
 
 export default function Home() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const CATEGORY_CONFIG = useMemo(() => getCategoryConfig(isDark), [isDark]);
+  const TASK_PRIORITY = useMemo(() => getPriorityConfig(isDark), [isDark]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { width: W } = useWindowDimensions();
@@ -279,7 +281,7 @@ export default function Home() {
 
     const all = [...todayBlocks, ...taskBlocks].sort((a, b) => a.startHour - b.startHour);
     return all.find((b) => b.startHour > currentHourDecimal);
-  }, [blocks, allTasks, currentHourDecimal]);
+  }, [blocks, allTasks, currentHourDecimal, CATEGORY_CONFIG, colors]);
 
   // "A Continuación" - tiempo restante
   const upNextData = useMemo(() => {

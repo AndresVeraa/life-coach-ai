@@ -13,7 +13,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   useTasksStore,
-  CATEGORY_CONFIG,
+  getCategoryConfig,
   CATEGORIES,
   QUICK_HABITS,
   FREQUENCY_CONFIG,
@@ -35,7 +35,8 @@ const FILTERS: { key: FilterMode; label: string; icon: string }[] = [
 const FREQ_OPTIONS: Frequency[] = ['once', 'daily', 'custom'];
 
 export default function Tasks() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const CATEGORY_CONFIG = useMemo(() => getCategoryConfig(isDark), [isDark]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { tasks, addTask, updateTask, toggleTask, removeTask, getTasksForDate, checkDailyReset } =
@@ -219,7 +220,7 @@ export default function Tasks() {
             const cc = CATEGORY_CONFIG[cat];
             const st = categoryStats[cat];
             return (
-              <View key={cat} style={[styles.catStatPill, { backgroundColor: cc.bg }]}>
+              <View key={cat} style={[styles.catStatPill, { backgroundColor: colors.bg.surface1 }]}>
                 <Text style={{ fontSize: 14 }}>{cc.icon}</Text>
                 <Text style={[styles.catStatText, { color: cc.color }]}>
                   {st.done}/{st.total}
@@ -273,7 +274,7 @@ export default function Tasks() {
                 >
                   <Text style={[
                     styles.catFilterText,
-                    isActive && styles.catFilterTextActive,
+                    isActive && { color: cc.onFill },
                   ]}>
                     {cc.icon} {cc.label}
                   </Text>
@@ -302,7 +303,7 @@ export default function Tasks() {
                   <Text style={[styles.quickCardTitle, { color: hc.color }]} numberOfLines={2}>
                     {habit.title}
                   </Text>
-                  <View style={[styles.quickCardCatBadge, { backgroundColor: hc.color + '20' }]}>
+                  <View style={[styles.quickCardCatBadge, { backgroundColor: hc.bg }]}>
                     <Text style={[styles.quickCardCatText, { color: hc.color }]}>
                       {FREQUENCY_CONFIG[habit.frequency].icon}{' '}
                       {habit.reminderTime ? habit.reminderTime : FREQUENCY_CONFIG[habit.frequency].label}
@@ -390,7 +391,7 @@ export default function Tasks() {
                       )}
                     </View>
                     <View style={styles.taskMeta}>
-                      <View style={[styles.catBadge, { backgroundColor: cc.color + '15' }]}>
+                      <View style={[styles.catBadge, { backgroundColor: cc.bg }]}>
                         <Text style={[styles.catBadgeText, { color: cc.color }]}>{cc.label}</Text>
                       </View>
                       <View style={styles.freqBadge}>
@@ -482,14 +483,14 @@ export default function Tasks() {
                     >
                       <View style={[
                         styles.modalCatIconWrap,
-                        { backgroundColor: active ? 'rgba(255,255,255,0.25)' : cc.color + '15' },
+                        { backgroundColor: active ? cc.onFill + '40' : cc.bg },
                       ]}>
                         <Text style={{ fontSize: 20 }}>{cc.icon}</Text>
                       </View>
                       <Text
                         style={[
                           styles.modalCatCardLabel,
-                          { color: active ? colors.white : cc.color },
+                          { color: active ? cc.onFill : cc.color },
                         ]}
                         numberOfLines={1}
                       >
@@ -497,7 +498,7 @@ export default function Tasks() {
                       </Text>
                       {active && (
                         <View style={styles.modalCatCheck}>
-                          <Text style={{ fontSize: 12, color: colors.white }}>✓</Text>
+                          <Text style={{ fontSize: 12, color: cc.onFill }}>✓</Text>
                         </View>
                       )}
                     </TouchableOpacity>
