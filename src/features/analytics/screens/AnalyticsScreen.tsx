@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Animated,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,6 +10,8 @@ import {
   View,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { StateView } from '@/shared/ui/StateView';
 import { useAnalyticsStore } from '../analytics.store';
 import {
   formatDuration,
@@ -17,26 +19,15 @@ import {
   getAppIcon,
   getCategoryColor,
 } from '@/services/deviceUsage/usageMapper';
-
-const COLORS = {
-  background: '#0A0A0F',
-  card: '#12121A',
-  cardAlt: '#1A1A26',
-  violet: '#7C6FCD',
-  teal: '#4ECDC4',
-  red: '#FF6B6B',
-  yellow: '#F0B429',
-  textPrimary: '#F0F0FF',
-  textSecondary: '#6B6B8A',
-  border: '#FFFFFF15',
-};
+import { useTheme } from '@/theme/ThemeContext';
+import type { ColorPalette } from '@/theme/tokens';
 
 const DAYS = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
 
-const getProgressColor = (progress: number): string => {
-  if (progress < 50) return COLORS.teal;
-  if (progress < 80) return COLORS.yellow;
-  return COLORS.red;
+const getProgressColor = (colors: ColorPalette, progress: number): string => {
+  if (progress < 50) return colors.success.DEFAULT;
+  if (progress < 80) return colors.warning.DEFAULT;
+  return colors.danger.DEFAULT;
 };
 
 const toPercent = (value: number, max: number): number => {
@@ -47,6 +38,8 @@ const toPercent = (value: number, max: number): number => {
 const msToHours = (ms: number): string => `${(ms / 3600000).toFixed(1)}h`;
 
 export const AnalyticsScreen = () => {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
   const {
     hasPermission,
     isLoadingUsage,
@@ -123,9 +116,22 @@ export const AnalyticsScreen = () => {
     setScreenTimeLimit(next);
   };
 
+  if (Platform.OS !== 'android') {
+    return (
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
+        <StateView
+          variant="empty"
+          icon="📱"
+          title="Disponible solo en Android"
+          message="El tiempo de pantalla se lee con las estadísticas de uso de Android. En este dispositivo no está disponible."
+        />
+      </SafeAreaView>
+    );
+  }
+
   if (!hasPermission) {
     return (
-      <SafeAreaView style={styles.container}>
+      <SafeAreaView style={styles.container} edges={['left', 'right']}>
         <View style={styles.permissionContainer}>
           <View style={styles.lockGlow}>
             <Text style={styles.lockIcon}>🔒</Text>
@@ -153,7 +159,7 @@ export const AnalyticsScreen = () => {
 
           <TouchableOpacity style={styles.fullWidth} activeOpacity={0.9} onPress={requestPermission}>
             <LinearGradient
-              colors={[COLORS.violet, COLORS.teal]}
+              colors={[colors.brand.primary, colors.brand.primary]}
               start={{ x: 0, y: 0.5 }}
               end={{ x: 1, y: 0.5 }}
               style={styles.primaryButton}
@@ -173,17 +179,22 @@ export const AnalyticsScreen = () => {
   const topTime = Math.max(1, topApps[0]?.totalTime || 1);
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaView style={styles.container} edges={['left', 'right']}>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.headerRow}>
           <View>
-            <Text style={styles.headerTitle}>📊 Analítica</Text>
             <Text style={styles.headerDate}>{dateLabel}</Text>
           </View>
 
-          <TouchableOpacity style={styles.refreshButton} onPress={fetchUsageData} activeOpacity={0.75}>
+          <TouchableOpacity
+            style={styles.refreshButton}
+            onPress={fetchUsageData}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+            accessibilityLabel="Actualizar datos de uso"
+          >
             {isLoadingUsage ? (
-              <ActivityIndicator size="small" color={COLORS.violet} />
+              <ActivityIndicator size="small" color={colors.brand.primary} />
             ) : (
               <Text style={styles.refreshText}>🔄</Text>
             )}
@@ -210,7 +221,7 @@ export const AnalyticsScreen = () => {
                     inputRange: [0, 100],
                     outputRange: ['0%', '100%'],
                   }),
-                  backgroundColor: getProgressColor(progressPercent),
+                  backgroundColor: getProgressColor(colors, progressPercent),
                 },
               ]}
             />
@@ -293,13 +304,13 @@ export const AnalyticsScreen = () => {
           <View
             style={[
               styles.deltaBadge,
-              { backgroundColor: weeklyComparison.isImproving ? '#103025' : '#3A1616' },
+              { backgroundColor: weeklyComparison.isImproving ? colors.success.soft : colors.danger.soft },
             ]}
           >
             <Text
               style={[
                 styles.deltaText,
-                { color: weeklyComparison.isImproving ? COLORS.teal : COLORS.red },
+                { color: weeklyComparison.isImproving ? colors.success.text : colors.danger.text },
               ]}
             >
               {weeklyComparison.isImproving ? '↓' : '↑'}{' '}
@@ -353,40 +364,36 @@ export const AnalyticsScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ColorPalette) =>
+  StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: colors.bg.base,
   },
   scrollContent: {
     paddingHorizontal: 16,
-    paddingBottom: 108,
+    paddingBottom: 32,
   },
   headerRow: {
-    marginTop: 6,
+    marginTop: 12,
     marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  headerTitle: {
-    color: COLORS.textPrimary,
-    fontSize: 30,
-    fontWeight: '800',
-  },
   headerDate: {
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 13,
     marginTop: 2,
     textTransform: 'capitalize',
   },
   refreshButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
-    backgroundColor: COLORS.card,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.bg.surface1,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border.default,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -394,37 +401,37 @@ const styles = StyleSheet.create({
     fontSize: 18,
   },
   card: {
-    backgroundColor: COLORS.card,
+    backgroundColor: colors.bg.surface1,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border.default,
     borderRadius: 16,
     padding: 14,
     marginBottom: 12,
   },
   sectionTitle: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 17,
     fontWeight: '700',
     marginBottom: 10,
   },
   mainNumber: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 42,
     fontWeight: '800',
   },
   sectionSubtitle: {
     marginTop: 4,
     marginBottom: 10,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 12,
   },
   progressBackground: {
     height: 10,
     borderRadius: 999,
-    backgroundColor: COLORS.cardAlt,
+    backgroundColor: colors.bg.surface2,
     overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#FFFFFF10',
+    borderColor: colors.border.subtle,
   },
   progressFill: {
     height: '100%',
@@ -432,20 +439,20 @@ const styles = StyleSheet.create({
   },
   limitInfo: {
     marginTop: 8,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 12,
   },
   limitWarning: {
     marginTop: 10,
-    backgroundColor: '#3A1616',
+    backgroundColor: colors.danger.soft,
     borderWidth: 1,
-    borderColor: '#FF6B6B66',
+    borderColor: colors.danger.DEFAULT,
     borderRadius: 10,
     paddingVertical: 8,
     paddingHorizontal: 10,
   },
   limitWarningText: {
-    color: COLORS.red,
+    color: colors.danger.text,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -453,7 +460,7 @@ const styles = StyleSheet.create({
     marginBottom: 10,
     paddingBottom: 8,
     borderBottomWidth: 1,
-    borderBottomColor: '#FFFFFF0F',
+    borderBottomColor: colors.border.subtle,
   },
   appHeaderRow: {
     flexDirection: 'row',
@@ -463,12 +470,12 @@ const styles = StyleSheet.create({
   },
   appName: {
     flex: 1,
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 14,
     fontWeight: '700',
   },
   appTime: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 13,
     fontWeight: '800',
   },
@@ -480,19 +487,19 @@ const styles = StyleSheet.create({
   categoryChip: {
     borderRadius: 999,
     borderWidth: 1,
-    backgroundColor: COLORS.cardAlt,
+    backgroundColor: colors.bg.surface2,
     paddingHorizontal: 8,
     paddingVertical: 3,
   },
   categoryChipText: {
     textTransform: 'capitalize',
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
   },
   appBarBackground: {
     height: 7,
     borderRadius: 999,
-    backgroundColor: COLORS.cardAlt,
+    backgroundColor: colors.bg.surface2,
     overflow: 'hidden',
   },
   appBarFill: {
@@ -506,18 +513,18 @@ const styles = StyleSheet.create({
   },
   comparisonCard: {
     flex: 1,
-    backgroundColor: COLORS.cardAlt,
+    backgroundColor: colors.bg.surface2,
     borderWidth: 1,
-    borderColor: '#FFFFFF16',
+    borderColor: colors.border.default,
     borderRadius: 12,
     padding: 10,
   },
   comparisonLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
+    color: colors.text.secondary,
+    fontSize: 12,
   },
   comparisonValue: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     marginTop: 4,
     fontSize: 24,
     fontWeight: '800',
@@ -546,24 +553,24 @@ const styles = StyleSheet.create({
     width: 18,
     height: 92,
     borderRadius: 7,
-    backgroundColor: COLORS.cardAlt,
+    backgroundColor: colors.bg.surface2,
     justifyContent: 'flex-end',
     overflow: 'hidden',
   },
   weekBarFill: {
     width: '100%',
     borderRadius: 7,
-    backgroundColor: COLORS.violet,
+    backgroundColor: colors.brand.primary,
   },
   weekBarLabel: {
     marginTop: 6,
-    color: COLORS.textSecondary,
-    fontSize: 11,
+    color: colors.text.secondary,
+    fontSize: 12,
     fontWeight: '600',
   },
   weekTotalText: {
     marginTop: 10,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 12,
   },
   limitRow: {
@@ -576,50 +583,50 @@ const styles = StyleSheet.create({
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: COLORS.cardAlt,
+    backgroundColor: colors.bg.surface2,
     borderWidth: 1,
-    borderColor: '#FFFFFF16',
+    borderColor: colors.border.default,
     alignItems: 'center',
     justifyContent: 'center',
   },
   circleButtonText: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 22,
     lineHeight: 24,
     fontWeight: '700',
   },
   limitDisplay: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 18,
     fontWeight: '800',
   },
   limitHint: {
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 12,
   },
   footerNote: {
     marginTop: 4,
     textAlign: 'center',
-    color: COLORS.textSecondary,
-    fontSize: 11,
+    color: colors.text.secondary,
+    fontSize: 12,
     lineHeight: 16,
   },
   errorBanner: {
     marginBottom: 10,
-    backgroundColor: '#3A1616',
+    backgroundColor: colors.danger.soft,
     borderWidth: 1,
-    borderColor: '#FF6B6B66',
+    borderColor: colors.danger.DEFAULT,
     borderRadius: 10,
     paddingHorizontal: 10,
     paddingVertical: 8,
   },
   errorText: {
-    color: COLORS.red,
+    color: colors.danger.text,
     fontSize: 12,
     fontWeight: '600',
   },
   emptyText: {
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 13,
   },
   permissionContainer: {
@@ -633,11 +640,11 @@ const styles = StyleSheet.create({
     height: 96,
     borderRadius: 48,
     borderWidth: 1,
-    borderColor: '#7C6FCD66',
-    backgroundColor: '#7C6FCD1A',
+    borderColor: colors.brand.primary,
+    backgroundColor: colors.brand.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
-    shadowColor: COLORS.violet,
+    shadowColor: colors.brand.primary,
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.45,
     shadowRadius: 18,
@@ -648,14 +655,14 @@ const styles = StyleSheet.create({
     fontSize: 44,
   },
   permissionTitle: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 24,
     fontWeight: '800',
     textAlign: 'center',
   },
   permissionDescription: {
     marginTop: 8,
-    color: COLORS.textSecondary,
+    color: colors.text.secondary,
     fontSize: 14,
     textAlign: 'center',
     lineHeight: 20,
@@ -664,10 +671,10 @@ const styles = StyleSheet.create({
     width: '100%',
     marginTop: 18,
     marginBottom: 14,
-    backgroundColor: COLORS.card,
+    backgroundColor: colors.bg.surface1,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: colors.border.default,
     paddingVertical: 12,
     paddingHorizontal: 12,
     gap: 10,
@@ -683,14 +690,14 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     textAlign: 'center',
     textAlignVertical: 'center',
-    color: COLORS.textPrimary,
-    backgroundColor: '#7C6FCD40',
+    color: colors.text.primary,
+    backgroundColor: colors.brand.primarySoft,
     overflow: 'hidden',
     fontSize: 12,
     fontWeight: '800',
   },
   stepText: {
-    color: COLORS.textPrimary,
+    color: colors.text.primary,
     fontSize: 13,
     fontWeight: '600',
     flex: 1,
@@ -706,7 +713,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primaryButtonText: {
-    color: '#FFFFFF',
+    color: colors.on.brand,
     fontSize: 14,
     fontWeight: '800',
   },
@@ -715,13 +722,13 @@ const styles = StyleSheet.create({
     width: '100%',
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: '#7C6FCD66',
+    borderColor: colors.brand.primary,
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryButtonText: {
-    color: COLORS.violet,
+    color: colors.brand.primary,
     fontSize: 14,
     fontWeight: '700',
   },
