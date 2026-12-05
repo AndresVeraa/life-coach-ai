@@ -12,8 +12,8 @@ import {
   Dimensions,
   PanResponder,
   useWindowDimensions,
-  StatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useScheduleStore, SCHEDULE_COLORS } from '../store/schedule.store';
@@ -22,7 +22,8 @@ import { useTasksStore, PRIORITY_CONFIG as TASK_PRIORITY, CATEGORY_CONFIG, timeT
 import { useHealthStore } from '../features/health/health.store';
 import { useClasesParaTimeline, ClaseTimeline, useUniversityStats, useProximaClase, ClaseHoy } from '../features/agenda/hooks/useClasesHoy';
 import { useUniversityStore, useDaysUntilNextEvaluation } from '../features/agenda/university.store';
-import { colors } from '@/theme/tokens';
+import { useTheme } from '@/theme/ThemeContext';
+import type { ColorPalette } from '@/theme/tokens';
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
@@ -54,6 +55,9 @@ const rs = (base: number, w: number) => {
 };
 
 export default function Home() {
+  const { colors } = useTheme();
+  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const insets = useSafeAreaInsets();
   const { width: W } = useWindowDimensions();
   const isSmallScreen = W < 360;
   
@@ -65,6 +69,7 @@ export default function Home() {
 
   // Form state
   const [formTitle, setFormTitle] = useState('');
+  const [formError, setFormError] = useState<{ field: 'title' | 'time'; message: string } | null>(null);
   const [formStartHour, setFormStartHour] = useState(8);
   const [formEndHour, setFormEndHour] = useState(9);
   const [formType, setFormType] = useState<ScheduleBlock['type']>('class');
@@ -266,7 +271,7 @@ export default function Home() {
           startHour,
           duration: 0.5,
           dayIndex: now.current.getDay(),
-          color: cat ? cat.bg : '#f3f4f6',
+          color: cat ? cat.bg : colors.bg.surface2,
           type: 'other' as const,
           completed: false,
         };
@@ -329,6 +334,7 @@ export default function Home() {
   // Abrir modal para AGREGAR
   const openAddModal = (hour: number) => {
     setEditingBlock(null);
+    setFormError(null);
     setFormTitle('');
     setFormStartHour(hour);
     setFormEndHour(hour + 1);
@@ -342,6 +348,7 @@ export default function Home() {
   // Abrir modal para EDITAR
   const openEditModal = (block: ScheduleBlock) => {
     setEditingBlock(block);
+    setFormError(null);
     setFormTitle(block.title);
     setFormStartHour(block.startHour);
     setFormEndHour(block.startHour + block.duration);
@@ -354,11 +361,11 @@ export default function Home() {
 
   const handleSave = () => {
     if (!formTitle.trim()) {
-      Alert.alert('Error', 'Escribe un nombre para el bloque');
+      setFormError({ field: 'title', message: 'Escribe un nombre para el bloque.' });
       return;
     }
     if (formEndHour <= formStartHour) {
-      Alert.alert('Error', 'La hora de fin debe ser mayor a la de inicio');
+      setFormError({ field: 'time', message: 'La hora de fin debe ser posterior a la de inicio.' });
       return;
     }
     const duration = formEndHour - formStartHour;
@@ -419,26 +426,26 @@ export default function Home() {
   return (
     <View style={styles.container}>
       {/* Header Unificado - Universidad + Agenda */}
-      <View style={[styles.header, { paddingHorizontal: rs(16, W) }]}>
+      <View style={[styles.header, { paddingHorizontal: rs(16, W), paddingTop: insets.top + 8 }]}>
         <View style={styles.headerTopRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={[styles.greeting, { fontSize: rs(12, W) }]} numberOfLines={1}>
+            <Text style={styles.greeting} numberOfLines={1}>
               {getGreeting()} {weather.icon} {weather.temp}
             </Text>
-            <Text style={[styles.headerTitle, { fontSize: rs(isSmallScreen ? 20 : 24, W) }]} numberOfLines={1}>
+            <Text style={[styles.headerTitle, { fontSize: isSmallScreen ? 20 : 24 }]} numberOfLines={1}>
               Mi Día
             </Text>
           </View>
           <View style={[styles.headerRight, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
             <View style={[styles.clockBadge, isSmallScreen && styles.clockBadgeSmall]}>
-              <Text style={[styles.clockText, { fontSize: rs(isSmallScreen ? 16 : 20, W) }]}>{formatCurrentTime()}</Text>
+              <Text style={[styles.clockText, { fontSize: isSmallScreen ? 16 : 20 }]}>{formatCurrentTime()}</Text>
             </View>
             <TouchableOpacity
               onPress={() => navigation.navigate('YoTab')}
               accessibilityRole="button"
               accessibilityLabel="Abrir Yo: perfil y ajustes"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg.surface2 }}
+              style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg.surface2 }}
             >
               <Text style={{ fontSize: 20 }}>👤</Text>
             </TouchableOpacity>
@@ -447,26 +454,9 @@ export default function Home() {
         
         {/* Quick Stats Row */}
         <View style={styles.quickStatsRow}>
-          <Text style={[styles.headerDate, { fontSize: rs(12, W), flex: 1 }]} numberOfLines={1}>
+          <Text style={[styles.headerDate, { fontSize: 13, flex: 1 }]} numberOfLines={1}>
             {currentTime.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })}
           </Text>
-          {subjects.length > 0 && (
-            <View style={styles.quickStatsBadges}>
-              {totalClasesHoy > 0 && (
-                <View style={styles.statBadge}>
-                  <Text style={styles.statBadgeText}>🎓 {totalClasesHoy}</Text>
-                </View>
-              )}
-              {totalEstudioHoy > 0 && (
-                <View style={[styles.statBadge, { backgroundColor: '#EEF2FF' }]}>
-                  <Text style={styles.statBadgeText}>📖 {totalEstudioHoy}</Text>
-                </View>
-              )}
-              <View style={[styles.statBadge, styles.statBadgeSecondary]}>
-                <Text style={styles.statBadgeText}>📋 {scheduledTasksForDay.length}</Text>
-              </View>
-            </View>
-          )}
         </View>
 
         {/* Alerta de exámenes próximos */}
@@ -476,17 +466,17 @@ export default function Home() {
             style={[
               styles.examAlertBanner, 
               { 
-                backgroundColor: daysUntilExam <= 7 ? '#1a0a0a' : '#1a150a',
-                borderColor: daysUntilExam <= 7 ? '#DC2626' : '#CA8A04',
+                backgroundColor: colors.bg.surface1,
+                borderColor: daysUntilExam <= 7 ? colors.danger.DEFAULT : colors.warning.DEFAULT,
               }
             ]}
           >
             <Text style={styles.examAlertIcon}>{daysUntilExam <= 7 ? '🚨' : '⚠️'}</Text>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.examAlertTitle, { color: daysUntilExam <= 7 ? '#FCA5A5' : '#FDE68A' }]}>
+              <Text style={[styles.examAlertTitle, { color: daysUntilExam <= 7 ? colors.danger.text : colors.warning.text }]}>
                 {daysUntilExam <= 7 ? '¡Exámenes esta semana!' : 'Exámenes próximos'}
               </Text>
-              <Text style={[styles.examAlertSubtitle, { color: daysUntilExam <= 7 ? '#F87171' : '#FBBF24' }]}>
+              <Text style={[styles.examAlertSubtitle, { color: daysUntilExam <= 7 ? colors.danger.text : colors.warning.text }]}>
                 En {daysUntilExam} día{daysUntilExam > 1 ? 's' : ''} · Toca para ver detalles
               </Text>
             </View>
@@ -520,7 +510,7 @@ export default function Home() {
               <Text
                 style={[
                   styles.dayText,
-                  { fontSize: rs(isSmallScreen ? 10 : 12, W) },
+                  { fontSize: 12 },
                   isSelected && styles.dayTextSelected,
                 ]}
               >
@@ -539,7 +529,7 @@ export default function Home() {
 
       {/* Día seleccionado + resumen */}
       <View style={[styles.dayHeaderRow, { paddingHorizontal: rs(16, W) }]}>
-        <Text style={[styles.dayFullName, { fontSize: rs(14, W) }]}>{FULL_DAYS[selectedDay]}</Text>
+        <Text style={[styles.dayFullName, { fontSize: 14 }]}>{FULL_DAYS[selectedDay]}</Text>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {totalClasesHoy > 0 && (
             <Text style={styles.dayClasesSummary}>
@@ -547,7 +537,7 @@ export default function Home() {
             </Text>
           )}
           {totalEstudioHoy > 0 && (
-            <Text style={[styles.dayClasesSummary, { color: '#6366F1' }]}>
+            <Text style={[styles.dayClasesSummary, { color: colors.brand.primary }]}>
               📖 {totalEstudioHoy}
             </Text>
           )}
@@ -641,14 +631,14 @@ export default function Home() {
               style={[styles.circadianLine, { top: (Math.floor(wakeHour) - HOURS_START) * HOUR_HEIGHT }]}
               pointerEvents="none"
             >
-              <View style={[styles.circadianPill, { backgroundColor: '#FFF7ED', borderColor: '#FDBA74' }]}>
+              <View style={[styles.circadianPill, { backgroundColor: colors.warning.soft, borderColor: colors.warning.DEFAULT }]}>
                 <Text style={{ fontSize: 12 }}>☀️</Text>
                 <Text style={styles.circadianPillTextWake}>
                   Despertar {targetWakeTime.replace(/^0/, '')}
                   {todayLog?.wakeTime ? ` · ✅ ${todayLog.wakeTime.replace(/^0/, '')}` : ''}
                 </Text>
               </View>
-              <View style={[styles.circadianBar, { backgroundColor: '#FDBA74' }]} />
+              <View style={[styles.circadianBar, { backgroundColor: colors.warning.DEFAULT }]} />
             </View>
           )}
 
@@ -658,14 +648,14 @@ export default function Home() {
               style={[styles.circadianLine, { top: (Math.floor(bedHour) - HOURS_START) * HOUR_HEIGHT }]}
               pointerEvents="none"
             >
-              <View style={[styles.circadianPill, { backgroundColor: '#EEF2FF', borderColor: '#A5B4FC' }]}>
+              <View style={[styles.circadianPill, { backgroundColor: colors.brand.primarySoft, borderColor: colors.brand.primary }]}>
                 <Text style={{ fontSize: 12 }}>🌙</Text>
                 <Text style={styles.circadianPillTextBed}>
                   Dormir {targetBedTime.replace(/^0/, '')}
                   {todayLog?.bedTime ? ` · ✅ ${todayLog.bedTime.replace(/^0/, '')}` : ''}
                 </Text>
               </View>
-              <View style={[styles.circadianBar, { backgroundColor: '#A5B4FC' }]} />
+              <View style={[styles.circadianBar, { backgroundColor: colors.brand.primary }]} />
             </View>
           )}
 
@@ -705,7 +695,7 @@ export default function Home() {
                       styles.blockOccupied,
                       {
                         height: blockHeight,
-                        backgroundColor: block.completed ? '#d1fae5' : block.color,
+                        backgroundColor: block.completed ? colors.success.soft : block.color,
                         opacity: block.completed ? 0.8 : 1,
                       },
                     ]}
@@ -759,7 +749,7 @@ export default function Home() {
                         <View style={{ flex: 1 }}>
                           {block.notes.slice(0, 3).map((n) => (
                             <View key={n.id} style={styles.notePreviewRow}>
-                              <Text style={{ fontSize: 11 }}>{n.done ? '☑' : '☐'}</Text>
+                              <Text style={{ fontSize: 12 }}>{n.done ? '☑' : '☐'}</Text>
                               <Text
                                 style={[
                                   styles.notePreviewText,
@@ -844,8 +834,8 @@ export default function Home() {
                             >
                               {clase.title}
                             </Text>
-                            {clase.isAISuggested && <Text style={{ fontSize: 10 }}>✨</Text>}
-                            {clase.isCompleted && <Text style={{ fontSize: 10 }}>✓</Text>}
+                            {clase.isAISuggested && <Text style={{ fontSize: 12 }}>✨</Text>}
+                            {clase.isCompleted && <Text style={{ fontSize: 12 }}>✓</Text>}
                           </View>
                           <Text style={styles.claseSubtitle} numberOfLines={1}>
                             {label} · {clase.code} · ⏰ {clase.startTime}
@@ -926,14 +916,14 @@ export default function Home() {
                   <Text style={styles.freeHourLabel}>{formatHour(hour)}</Text>
                   <View style={[
                     styles.scheduledTaskCard,
-                    { borderLeftColor: isDone ? '#10B981' : borderColor },
-                    isDone && { backgroundColor: '#ECFDF5', opacity: 0.85 },
+                    { borderLeftColor: isDone ? colors.success.DEFAULT : borderColor },
+                    isDone && { backgroundColor: colors.success.soft, opacity: 0.85 },
                   ]}>
                     <Text style={{ fontSize: 16 }}>{icon}</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={[
                         styles.scheduledTaskTitle,
-                        isDone && { textDecorationLine: 'line-through', color: '#9CA3AF' },
+                        isDone && { textDecorationLine: 'line-through', color: colors.text.tertiary },
                       ]} numberOfLines={1} ellipsizeMode="tail">
                         {scheduledTask.title}
                       </Text>
@@ -1020,13 +1010,20 @@ export default function Home() {
             </Text>
 
             <TextInput
-              style={styles.modalInput}
+              style={[styles.modalInput, formError?.field === 'title' && { borderColor: colors.danger.DEFAULT }]}
               placeholder="Nombre (ej: Física Cuántica)"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.text.tertiary}
               value={formTitle}
-              onChangeText={setFormTitle}
+              onChangeText={(t) => {
+                setFormTitle(t);
+                if (formError?.field === 'title') setFormError(null);
+              }}
+              accessibilityLabel="Nombre del bloque"
               autoFocus
             />
+            {formError?.field === 'title' && (
+              <Text style={styles.formErrorText} accessibilityLiveRegion="polite">{formError.message}</Text>
+            )}
 
             {/* Tipo */}
             <Text style={styles.modalLabel}>Tipo</Text>
@@ -1144,6 +1141,10 @@ export default function Home() {
               Duración: {formEndHour - formStartHour > 0 ? `${formEndHour - formStartHour}h` : '—'}
             </Text>
 
+            {formError?.field === 'time' && formEndHour <= formStartHour && (
+              <Text style={styles.formErrorText} accessibilityLiveRegion="polite">{formError.message}</Text>
+            )}
+
             {/* Botones */}
             <View style={styles.modalActions}>
               <TouchableOpacity
@@ -1167,6 +1168,7 @@ export default function Home() {
               <TouchableOpacity
                 onPress={handleSave}
                 style={styles.saveButton}
+                accessibilityRole="button"
               >
                 <Text style={styles.saveText}>
                   {editingBlock ? 'Actualizar' : 'Guardar'}
@@ -1203,7 +1205,7 @@ export default function Home() {
                     </Text>
                   </View>
                   <TouchableOpacity onPress={() => { setNotesBlock(null); setNoteInput(''); }}>
-                    <Text style={{ fontSize: 22, color: '#9ca3af' }}>✕</Text>
+                    <Text style={{ fontSize: 22, color: colors.text.tertiary }}>✕</Text>
                   </TouchableOpacity>
                 </View>
 
@@ -1244,7 +1246,7 @@ export default function Home() {
                   <TextInput
                     style={styles.noteInputField}
                     placeholder="Ej: Llevar calculadora..."
-                    placeholderTextColor="#9ca3af"
+                    placeholderTextColor={colors.text.tertiary}
                     value={noteInput}
                     onChangeText={setNoteInput}
                     onSubmitEditing={() => {
@@ -1277,14 +1279,14 @@ export default function Home() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors: ColorPalette) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.bg.base,
   },
   header: {
-    backgroundColor: '#4F46E5',
-    paddingTop: 48,
+    backgroundColor: colors.header.brandBg,
     paddingBottom: 16,
     paddingHorizontal: 20,
   },
@@ -1295,16 +1297,16 @@ const styles = StyleSheet.create({
   },
   greeting: {
     fontSize: 14,
-    color: '#c7d2fe',
+    color: colors.header.onBrandBg,
     marginBottom: 2,
   },
   headerTitle: {
     fontSize: 26,
     fontWeight: 'bold',
-    color: '#ffffff',
+    color: colors.header.onBrandBg,
   },
   clockBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: colors.header.onBrandBg + '26',
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 8,
@@ -1318,12 +1320,12 @@ const styles = StyleSheet.create({
   clockText: {
     fontSize: 22,
     fontWeight: 'bold',
-    color: '#ffffff',
+    color: colors.header.onBrandBg,
     fontVariant: ['tabular-nums'],
   },
   headerDate: {
     fontSize: 13,
-    color: '#e0e7ff',
+    color: colors.header.onBrandBg,
     textTransform: 'capitalize',
   },
   // Header unificado - nuevos estilos
@@ -1340,36 +1342,36 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   statBadge: {
-    backgroundColor: 'rgba(255,255,255,0.2)',
+    backgroundColor: colors.header.onBrandBg + '26',
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
   },
   statBadgeSecondary: {
-    backgroundColor: 'rgba(255,255,255,0.12)',
+    backgroundColor: colors.header.onBrandBg + '1F',
   },
   statBadgeText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#ffffff',
+    color: colors.header.onBrandBg,
   },
   nextClassCard: {
-    backgroundColor: '#eef2ff',
+    backgroundColor: colors.brand.primarySoft,
     marginHorizontal: 16,
     marginTop: -8,
     borderRadius: 12,
     padding: 12,
     borderLeftWidth: 4,
-    borderLeftColor: '#4F46E5',
+    borderLeftColor: colors.brand.primary,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.1,
     shadowRadius: 2,
   },
   nextClassLabel: {
-    fontSize: 11,
-    color: '#6366f1',
+    fontSize: 12,
+    color: colors.brand.primary,
     fontWeight: '600',
     textTransform: 'uppercase',
     letterSpacing: 0.5,
@@ -1377,21 +1379,21 @@ const styles = StyleSheet.create({
   nextClassName: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1e1b4b',
+    color: colors.text.primary,
     marginTop: 2,
   },
   nextClassTime: {
     fontSize: 13,
-    color: '#4338ca',
+    color: colors.brand.primary,
     marginTop: 2,
   },
   daySelector: {
     flexDirection: 'row',
     paddingHorizontal: 6,
     paddingVertical: 10,
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.surface1,
     borderBottomWidth: 1,
-    borderBottomColor: '#e5e7eb',
+    borderBottomColor: colors.border.default,
   },
   // CAMBIO 3: flex: 1 para distribución uniforme
   dayButton: {
@@ -1402,21 +1404,21 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   dayButtonSelected: {
-    backgroundColor: '#4F46E5',
+    backgroundColor: colors.brand.primary,
   },
   dayText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#6b7280',
+    color: colors.text.secondary,
   },
   dayTextSelected: {
-    color: '#ffffff',
+    color: colors.on.brand,
   },
   todayDot: {
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#f59e0b',
+    backgroundColor: colors.warning.DEFAULT,
   },
   // Indicadores de día (hoy + clases)
   dayIndicators: {
@@ -1431,7 +1433,7 @@ const styles = StyleSheet.create({
     width: 5,
     height: 5,
     borderRadius: 3,
-    backgroundColor: '#4F46E5',
+    backgroundColor: colors.brand.primary,
   },
   // Header row con día + resumen
   dayHeaderRow: {
@@ -1443,9 +1445,9 @@ const styles = StyleSheet.create({
   },
   dayClasesSummary: {
     fontSize: 12,
-    color: '#4F46E5',
+    color: colors.brand.primary,
     fontWeight: '600',
-    backgroundColor: '#EEF2FF',
+    backgroundColor: colors.brand.primarySoft,
     paddingHorizontal: 8,
     paddingVertical: 4,
     borderRadius: 8,
@@ -1453,7 +1455,7 @@ const styles = StyleSheet.create({
   dayFullName: {
     fontSize: 15,
     fontWeight: '600',
-    color: '#374151',
+    color: colors.text.primary,
     textTransform: 'capitalize',
   },
   timeline: {
@@ -1490,14 +1492,14 @@ const styles = StyleSheet.create({
     marginLeft: 2,
   },
   circadianPillTextWake: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#C2410C',
+    color: colors.warning.text,
   },
   circadianPillTextBed: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#4338CA',
+    color: colors.brand.primary,
   },
   circadianBar: {
     flex: 1,
@@ -1509,19 +1511,19 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#ef4444',
+    backgroundColor: colors.danger.DEFAULT,
   },
   nowLineBar: {
     flex: 1,
     height: 2,
-    backgroundColor: '#ef4444',
+    backgroundColor: colors.danger.DEFAULT,
   },
   nowTimeLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#ef4444',
+    color: colors.danger.text,
     marginLeft: 4,
-    backgroundColor: '#fef2f2',
+    backgroundColor: colors.danger.soft,
     paddingHorizontal: 4,
     paddingVertical: 1,
     borderRadius: 4,
@@ -1542,9 +1544,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   blockHourLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#374151',
+    color: colors.text.primary,
     width: 44,
     opacity: 0.7,
   },
@@ -1560,20 +1562,20 @@ const styles = StyleSheet.create({
   blockTitle: {
     fontSize: 15,
     fontWeight: '700',
-    color: '#1f2937',
+    color: colors.text.primary,
   },
   blockTitleCompleted: {
     textDecorationLine: 'line-through',
-    color: '#059669',
+    color: colors.success.text,
   },
   blockTimeRange: {
-    fontSize: 11,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     marginTop: 1,
   },
   blockDuration: {
     fontSize: 12,
-    color: '#4b5563',
+    color: colors.text.secondary,
     fontWeight: '500',
   },
   blockFooter: {
@@ -1583,28 +1585,28 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   completedBadge: {
-    fontSize: 10,
-    color: '#059669',
+    fontSize: 12,
+    color: colors.success.text,
     fontWeight: '700',
-    backgroundColor: '#d1fae5',
+    backgroundColor: colors.success.soft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
     overflow: 'hidden',
   },
   missedBadge: {
-    fontSize: 10,
-    color: '#dc2626',
+    fontSize: 12,
+    color: colors.danger.text,
     fontWeight: '700',
-    backgroundColor: '#fef2f2',
+    backgroundColor: colors.danger.soft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
     overflow: 'hidden',
   },
   blockHint: {
-    fontSize: 9,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     textAlign: 'right',
     opacity: 0.6,
     flex: 1,
@@ -1627,28 +1629,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   blockFreeNow: {
-    backgroundColor: '#fef3c7',
+    backgroundColor: colors.warning.soft,
     borderRadius: 8,
   },
   freeHourLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#9ca3af',
+    color: colors.text.tertiary,
     width: 44,
   },
   freeHourLabelNow: {
-    color: '#d97706',
+    color: colors.warning.text,
     fontWeight: '700',
   },
   freeLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#e5e7eb',
+    backgroundColor: colors.bg.surface3,
     marginHorizontal: 8,
   },
   freeText: {
     fontSize: 12,
-    color: '#c7d2fe',
+    color: colors.header.onBrandBg,
     fontWeight: '500',
   },
   // Modal
@@ -1658,7 +1660,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.surface1,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 24,
@@ -1668,27 +1670,27 @@ const styles = StyleSheet.create({
   modalTitle: {
     fontSize: 20,
     fontWeight: 'bold',
-    color: '#1f2937',
+    color: colors.text.primary,
   },
   modalSubtitle: {
     fontSize: 14,
-    color: '#6b7280',
+    color: colors.text.secondary,
     marginBottom: 16,
     textTransform: 'capitalize',
   },
   modalInput: {
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.bg.surface2,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     fontSize: 16,
-    color: '#1f2937',
+    color: colors.text.primary,
     marginBottom: 16,
   },
   modalLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#374151',
+    color: colors.text.primary,
     marginBottom: 8,
   },
   typeRow: {
@@ -1700,21 +1702,21 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.bg.surface2,
     alignItems: 'center',
   },
   typeButtonActive: {
-    backgroundColor: '#eef2ff',
+    backgroundColor: colors.brand.primarySoft,
     borderWidth: 2,
-    borderColor: '#4F46E5',
+    borderColor: colors.brand.primary,
   },
   typeText: {
     fontSize: 13,
-    color: '#6b7280',
+    color: colors.text.secondary,
     fontWeight: '500',
   },
   typeTextActive: {
-    color: '#4F46E5',
+    color: colors.brand.primary,
     fontWeight: '700',
   },
   // Time picker
@@ -1722,7 +1724,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.bg.surface2,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -1730,33 +1732,33 @@ const styles = StyleSheet.create({
   timePickerValue: {
     fontSize: 18,
     fontWeight: '700',
-    color: '#4F46E5',
+    color: colors.brand.primary,
   },
   timePickerArrow: {
     fontSize: 12,
-    color: '#9ca3af',
+    color: colors.text.tertiary,
   },
   timePickerList: {
     maxHeight: 150,
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.bg.surface2,
     borderRadius: 12,
     marginTop: 4,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: colors.border.default,
   },
   timePickerItem: {
     paddingVertical: 10,
     paddingHorizontal: 16,
   },
   timePickerItemActive: {
-    backgroundColor: '#eef2ff',
+    backgroundColor: colors.brand.primarySoft,
   },
   timePickerItemText: {
     fontSize: 15,
-    color: '#374151',
+    color: colors.text.primary,
   },
   timePickerItemTextActive: {
-    color: '#4F46E5',
+    color: colors.brand.primary,
     fontWeight: '700',
   },
   colorRow: {
@@ -1775,13 +1777,13 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   colorDotActive: {
-    borderColor: '#374151',
+    borderColor: colors.border.strong,
     transform: [{ scale: 1.15 }],
   },
   colorCheck: {
     fontSize: 16,
     fontWeight: '900',
-    color: '#374151',
+    color: colors.text.primary,
   },
   // Prep suggestion blocks
   blockPrep: {
@@ -1791,16 +1793,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   prepHourLabel: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#8b5cf6',
+    color: colors.brand.primary,
     width: 44,
   },
   prepCard: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#faf5ff',
+    backgroundColor: colors.brand.primarySoft,
     borderRadius: 10,
     borderWidth: 1.5,
     borderStyle: 'dashed',
@@ -1814,29 +1816,29 @@ const styles = StyleSheet.create({
   prepTitle: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#6d28d9',
+    color: colors.brand.primary,
   },
   prepSubtitle: {
-    fontSize: 10,
-    color: '#8b5cf6',
+    fontSize: 12,
+    color: colors.brand.primary,
     marginTop: 1,
   },
   prepAdd: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#c4b5fd',
+    color: colors.header.onBrandBg,
   },
   // Up Next widget
   upNextWidget: {
     flexDirection: 'row',
-    backgroundColor: '#1f2937',
+    backgroundColor: colors.bg.surface3,
     marginHorizontal: 12,
     borderRadius: 16,
     padding: 14,
     alignItems: 'center',
     marginBottom: 4,
     elevation: 6,
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.25,
     shadowRadius: 4,
@@ -1845,20 +1847,20 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   upNextLabel: {
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: '800',
-    color: '#9ca3af',
+    color: colors.text.tertiary,
     letterSpacing: 1,
   },
   upNextName: {
     fontSize: 16,
     fontWeight: '800',
-    color: '#ffffff',
+    color: colors.text.primary,
     marginTop: 2,
   },
   upNextTime: {
     fontSize: 12,
-    color: '#9ca3af',
+    color: colors.text.tertiary,
     marginTop: 2,
   },
   upNextRight: {
@@ -1868,17 +1870,17 @@ const styles = StyleSheet.create({
   upNextCountdown: {
     fontSize: 20,
     fontWeight: '900',
-    color: '#60a5fa',
+    color: colors.info.text,
     fontVariant: ['tabular-nums'],
   },
   upNextCountdownLabel: {
-    fontSize: 10,
-    color: '#9ca3af',
+    fontSize: 12,
+    color: colors.text.tertiary,
     marginTop: 2,
   },
   durationPreview: {
     fontSize: 13,
-    color: '#6b7280',
+    color: colors.text.secondary,
     textAlign: 'center',
     marginTop: 8,
     marginBottom: 20,
@@ -1892,35 +1894,40 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.bg.surface2,
     alignItems: 'center',
   },
   cancelText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#6b7280',
+    color: colors.text.secondary,
   },
   deleteButton: {
     paddingVertical: 14,
     paddingHorizontal: 18,
     borderRadius: 12,
-    backgroundColor: '#fef2f2',
+    backgroundColor: colors.danger.soft,
     alignItems: 'center',
   },
   deleteText: {
     fontSize: 18,
   },
+  formErrorText: {
+    color: colors.danger.text,
+    fontSize: 13,
+    marginTop: 6,
+  },
   saveButton: {
     flex: 1,
     paddingVertical: 14,
     borderRadius: 12,
-    backgroundColor: '#4F46E5',
+    backgroundColor: colors.brand.primary,
     alignItems: 'center',
   },
   saveText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#ffffff',
+    color: colors.on.brand,
   },
   // Scheduled task in timeline
   scheduledTaskBlock: {
@@ -1934,14 +1941,14 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.surface1,
     borderRadius: 12,
     borderLeftWidth: 4,
     paddingHorizontal: 12,
     paddingVertical: 12,
     gap: 10,
     elevation: 2,
-    shadowColor: '#000',
+    shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 3,
@@ -1950,11 +1957,11 @@ const styles = StyleSheet.create({
   scheduledTaskTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#1f2937',
+    color: colors.text.primary,
   },
   scheduledTaskSub: {
-    fontSize: 11,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     marginTop: 2,
   },
   scheduledTaskPriBadge: {
@@ -1986,25 +1993,25 @@ const styles = StyleSheet.create({
     marginBottom: 1,
   },
   notePreviewText: {
-    fontSize: 11,
-    color: '#374151',
+    fontSize: 12,
+    color: colors.text.primary,
     flex: 1,
   },
   notePreviewDone: {
     textDecorationLine: 'line-through',
-    color: '#9ca3af',
+    color: colors.text.tertiary,
   },
   notePreviewMore: {
-    fontSize: 10,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     fontStyle: 'italic',
     marginTop: 2,
   },
   notePreviewCount: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#4F46E5',
-    backgroundColor: '#eef2ff',
+    color: colors.brand.primary,
+    backgroundColor: colors.brand.primarySoft,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
@@ -2017,8 +2024,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(79,70,229,0.08)',
   },
   addNoteBtnText: {
-    fontSize: 10,
-    color: '#4F46E5',
+    fontSize: 12,
+    color: colors.brand.primary,
     fontWeight: '600',
   },
 
@@ -2029,7 +2036,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   notesModalSheet: {
-    backgroundColor: '#ffffff',
+    backgroundColor: colors.bg.surface1,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingHorizontal: 16,
@@ -2040,7 +2047,7 @@ const styles = StyleSheet.create({
   notesModalHandle: {
     width: 36,
     height: 4,
-    backgroundColor: '#d1d5db',
+    backgroundColor: colors.bg.surface3,
     borderRadius: 2,
     alignSelf: 'center',
     marginBottom: 10,
@@ -2054,28 +2061,28 @@ const styles = StyleSheet.create({
   notesModalTitle: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#1f2937',
+    color: colors.text.primary,
   },
   notesModalSub: {
-    fontSize: 11,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     marginTop: 2,
   },
   noteItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f9fafb',
+    backgroundColor: colors.bg.surface2,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 10,
     marginBottom: 6,
     gap: 10,
     borderWidth: 1,
-    borderColor: '#f3f4f6',
+    borderColor: colors.border.default,
   },
   noteItemDone: {
-    backgroundColor: '#f0fdf4',
-    borderColor: '#d1fae5',
+    backgroundColor: colors.success.soft,
+    borderColor: colors.success.DEFAULT,
   },
   noteCheckbox: {
     fontSize: 18,
@@ -2083,18 +2090,18 @@ const styles = StyleSheet.create({
   noteText: {
     flex: 1,
     fontSize: 14,
-    color: '#1f2937',
+    color: colors.text.primary,
   },
   noteTextDone: {
     textDecorationLine: 'line-through',
-    color: '#9ca3af',
+    color: colors.text.tertiary,
   },
   noteDeleteBtn: {
     padding: 4,
   },
   noteDeleteText: {
     fontSize: 14,
-    color: '#ef4444',
+    color: colors.danger.text,
   },
   noteInputRow: {
     flexDirection: 'row',
@@ -2104,27 +2111,27 @@ const styles = StyleSheet.create({
   },
   noteInputField: {
     flex: 1,
-    backgroundColor: '#f3f4f6',
+    backgroundColor: colors.bg.surface2,
     borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 10,
     fontSize: 14,
-    color: '#1f2937',
+    color: colors.text.primary,
   },
   noteAddBtn: {
-    backgroundColor: '#4F46E5',
+    backgroundColor: colors.brand.primary,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
   noteAddBtnText: {
-    color: '#ffffff',
+    color: colors.on.brand,
     fontWeight: '700',
     fontSize: 14,
   },
   noteEmptyText: {
     textAlign: 'center',
-    color: '#9ca3af',
+    color: colors.text.tertiary,
     fontSize: 13,
     paddingVertical: 20,
   },
@@ -2146,8 +2153,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   claseSubtitle: {
-    fontSize: 11,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     marginTop: 1,
   },
   claseTypeBadge: {
@@ -2156,23 +2163,23 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   claseTypeBadgeText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
     textTransform: 'capitalize',
   },
   claseTimeRange: {
-    fontSize: 11,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
   },
   claseProfessor: {
-    fontSize: 11,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     marginTop: 4,
     paddingLeft: 50,
   },
   claseLocation: {
-    fontSize: 11,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     marginTop: 2,
     paddingLeft: 50,
   },
@@ -2205,7 +2212,7 @@ const styles = StyleSheet.create({
   },
   examAlertArrow: {
     fontSize: 18,
-    color: '#6b7280',
+    color: colors.text.secondary,
   },
 
   // Banner de clase activa/próxima
@@ -2240,17 +2247,17 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#10B981',
+    backgroundColor: colors.success.DEFAULT,
   },
   claseActivaLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '800',
     letterSpacing: 0.5,
   },
   claseActivaNextLabel: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#7C6FCD',
+    color: colors.brand.primary,
     letterSpacing: 0.5,
     marginBottom: 2,
   },
@@ -2260,12 +2267,12 @@ const styles = StyleSheet.create({
   },
   claseActivaDetail: {
     fontSize: 12,
-    color: '#6b7280',
+    color: colors.text.secondary,
     marginTop: 2,
   },
   claseActivaLocation: {
-    fontSize: 11,
-    color: '#6b7280',
+    fontSize: 12,
+    color: colors.text.secondary,
     backgroundColor: 'rgba(255,255,255,0.6)',
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -2274,29 +2281,29 @@ const styles = StyleSheet.create({
 
   // Botón ir a Universidad
   goToUniversityBtn: {
-    backgroundColor: '#7C6FCD20',
+    backgroundColor: colors.brand.primarySoft,
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 8,
   },
   goToUniversityText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
-    color: '#7C6FCD',
+    color: colors.brand.primary,
   },
 
   // CTA estado vacío de universidad
   emptyUniversityCTA: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#7C6FCD10',
+    backgroundColor: colors.brand.primarySoft,
     borderRadius: 12,
     paddingHorizontal: 16,
     paddingVertical: 14,
     marginHorizontal: 16,
     marginBottom: 8,
     borderWidth: 1,
-    borderColor: '#7C6FCD30',
+    borderColor: colors.border.default,
     borderStyle: 'dashed',
     gap: 12,
   },
@@ -2306,15 +2313,15 @@ const styles = StyleSheet.create({
   emptyUniversityTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#7C6FCD',
+    color: colors.brand.primary,
   },
   emptyUniversitySubtitle: {
     fontSize: 12,
-    color: '#6b7280',
+    color: colors.text.secondary,
     marginTop: 2,
   },
   emptyUniversityArrow: {
     fontSize: 18,
-    color: '#7C6FCD',
+    color: colors.brand.primary,
   },
 });
