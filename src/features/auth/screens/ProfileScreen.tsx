@@ -15,7 +15,7 @@ export const ProfileScreen = () => {
   const [isSaving, setIsSaving] = useState(false);
 
   const handleSaveName = async () => {
-    if (!editedName.trim()) { Alert.alert('Error', '.sqlite3 no puede estar vacío'); return; }
+    if (!editedName.trim()) { Alert.alert('Error', 'El nombre no puede estar vacío'); return; }
     try { setIsSaving(true); await updateProfile({ name: editedName }); setIsEditing(false); Alert.alert('Éxito', 'Perfil actualizado'); }
     catch { Alert.alert('Error', 'No se pudo actualizar el perfil'); }
     finally { setIsSaving(false); }
@@ -31,7 +31,7 @@ export const ProfileScreen = () => {
   const isWide = width > 480;
 
   return (
-    <ScreenWrapper style={{ flex: 1, backgroundColor: colors.bg.base }}>
+    <ScreenWrapper edges={['bottom', 'left', 'right']} style={{ flex: 1, backgroundColor: colors.bg.base }}>
       <ScrollView showsVerticalScrollIndicator={false}>
         <View style={[styles.header, { paddingHorizontal: isWide ? rs(48) : spacing.xxl, paddingVertical: rs(32), backgroundColor: colors.brand.primarySoft }]}>
           <View style={[styles.avatar, { backgroundColor: colors.bg.surface2 }]}>

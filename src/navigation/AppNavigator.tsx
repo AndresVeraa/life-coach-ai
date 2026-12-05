@@ -20,6 +20,7 @@ import Health from '../screens/health';
 import Coach from '../screens/coach';
 import { AnalyticsScreen } from '../features/analytics/screens/AnalyticsScreen';
 import { UniversityScheduleScreen } from '../features/agenda/screens/UniversityScheduleScreen';
+import { ProfileScreen } from '../features/auth/screens/ProfileScreen';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -258,6 +259,18 @@ export default function AppNavigator() {
             headerTitleStyle: {
               fontWeight: '600',
             },
+          }}
+        />
+        <Stack.Screen
+          name="Profile"
+          component={ProfileScreen}
+          options={{
+            headerShown: true,
+            headerTitle: 'Perfil y ajustes',
+            headerBackTitle: 'Atrás',
+            headerTintColor: colors.brand.primary,
+            headerStyle: { backgroundColor: colors.bg.surface1 },
+            headerTitleStyle: { fontWeight: '600', color: colors.text.primary },
           }}
         />
       </Stack.Navigator>

@@ -429,10 +429,19 @@ export default function Home() {
               Mi Día
             </Text>
           </View>
-          <View style={styles.headerRight}>
+          <View style={[styles.headerRight, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
             <View style={[styles.clockBadge, isSmallScreen && styles.clockBadgeSmall]}>
               <Text style={[styles.clockText, { fontSize: rs(isSmallScreen ? 16 : 20, W) }]}>{formatCurrentTime()}</Text>
             </View>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Profile')}
+              accessibilityRole="button"
+              accessibilityLabel="Abrir perfil y ajustes"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg.surface2 }}
+            >
+              <Text style={{ fontSize: 20 }}>👤</Text>
+            </TouchableOpacity>
           </View>
         </View>
         
