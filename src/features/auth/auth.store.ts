@@ -684,7 +684,16 @@ export const useAuthStore = create<AuthState>()(
           // Subir cambios pendientes antes de perder el token
           await runHooks(beforeLogoutHooks);
 
+          // El singleton no tiene sesión tras reabrir la app (los tokens viven en SecureStore):
+          // se carga la sesión guardada para que signOut revoque de verdad el refresh token.
           const supabase = getAnonSupabaseClient();
+          const storedTokens = get().tokens;
+          if (storedTokens) {
+            await supabase.auth.setSession({
+              access_token: storedTokens.access_token,
+              refresh_token: storedTokens.refresh_token,
+            }).catch(() => undefined);
+          }
           const { error } = await supabase.auth.signOut();
 
           if (error) {

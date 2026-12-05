@@ -4,6 +4,7 @@ import { ScreenWrapper } from '@/shared/ui/ScreenWrapper';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { useTheme } from '@/theme/ThemeContext';
 import { useResponsive } from '@/hooks/useResponsive';
+import { cloudSync } from '@/services/sync/cloudSync';
 
 export const ProfileScreen = () => {
   const { user, logout, isLoading, updateProfile } = useAuth();
@@ -21,9 +22,23 @@ export const ProfileScreen = () => {
     finally { setIsSaving(false); }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    // Intentar respaldar antes; si queda algo sin subir (p. ej. sin conexión), avisar
+    await cloudSync.flush();
+    const pending = await cloudSync.pendingKeys();
+    if (pending.length > 0) {
+      Alert.alert(
+        'Hay cambios sin respaldar',
+        'No pudimos subir tus últimos cambios (¿sin conexión?). Si cierras sesión ahora, se perderán de este teléfono.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          { text: 'Cerrar de todos modos', onPress: async () => { await logout(); }, style: 'destructive' },
+        ]
+      );
+      return;
+    }
     Alert.alert('Cerrar Sesión', '¿Estás seguro de que deseas cerrar sesión?', [
-      { text: 'Cancelar', onPress: () => {} },
+      { text: 'Cancelar', style: 'cancel' },
       { text: 'Cerrar Sesión', onPress: async () => { await logout(); }, style: 'destructive' },
     ]);
   };

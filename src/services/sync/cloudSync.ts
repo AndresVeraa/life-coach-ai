@@ -258,11 +258,23 @@ export const cloudSync = {
     }
   },
 
+  /** Stores con cambios locales que aún no están en la nube. */
+  pendingKeys: async (): Promise<string[]> => {
+    const meta = await loadMeta();
+    const pending: string[] = [];
+    for (const { key } of SYNCED_STORES) {
+      const raw = await AsyncStorage.getItem(key);
+      if (raw && hash(raw) !== meta.syncedHash[key]) pending.push(key);
+    }
+    return pending;
+  },
+
   /** Reinicia en memoria los stores (tras cerrar sesión y limpiar AsyncStorage). */
   resetInMemory: async () => {
     cloudSync.stop();
-    const stores = [useTasksStore, useUniversityStore, useScheduleStore, useCoachStore, useAuditStore] as const;
-    stores.forEach((s) => (s as any).setState((s as any).getInitialState(), true));
+    type ResettableStore = { setState: (state: unknown, replace: true) => void; getInitialState: () => unknown };
+    const stores = [useTasksStore, useUniversityStore, useScheduleStore, useCoachStore, useAuditStore] as unknown as ResettableStore[];
+    stores.forEach((s) => s.setState(s.getInitialState(), true));
     // Salud: AsyncStorage ya quedó limpio con preferencias preservadas; recargarlo
     await useHealthStore.persist.rehydrate();
     await AsyncStorage.removeItem(META_KEY);
