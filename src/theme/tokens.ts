@@ -253,8 +253,3 @@ export const shadows = {
   },
 } as const;
 
-/**
- * @deprecated Siempre es la paleta oscura: rompe el modo claro. Usa `useTheme().colors`.
- * Se elimina al terminar la fase C del rediseño.
- */
-export const colors = darkColors;
