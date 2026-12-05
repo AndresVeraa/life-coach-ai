@@ -3,7 +3,7 @@
  * Life Coach AI - Dark Luxury Wellness Theme
  */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -15,10 +15,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useUniversityStore, useCurrentWeekSummary } from '../university.store';
 import { Subject, SubjectType, DayOfWeek } from '@/types/university.types';
-import { UNIVERSIDAD_THEME, SUBJECT_TYPE_THEME } from '../constants/theme';
+import { makeUniversidadTheme, getSubjectTypeTheme, type UniversidadTheme } from '../constants/theme';
 import { useTheme } from '@/theme/ThemeContext';
 
-const T = UNIVERSIDAD_THEME;
 
 const SUBJECT_TYPE_LABELS: Record<SubjectType, string> = {
   tecnica: 'Técnica',
@@ -51,7 +50,9 @@ interface SubjectsViewProps {
 }
 
 export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const T = useMemo(() => makeUniversidadTheme(colors), [colors]);
+  const styles = useMemo(() => makeStyles(T), [T]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   const subjects = useUniversityStore(state => state.subjects);
@@ -134,7 +135,7 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
     const isExpanded = expandedId === subject.id;
     const summaryData = weeklySummary.bySubject.find(s => s.subjectId === subject.id);
     const hoursThisWeek = summaryData?.hoursCompleted || 0;
-    const typeTheme = SUBJECT_TYPE_THEME[subject.type];
+    const typeTheme = getSubjectTypeTheme(isDark)[subject.type];
 
     return (
       <View key={subject.id} style={styles.subjectCard}>
@@ -173,7 +174,7 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
               <View style={styles.subjectStatDivider} />
               <View style={styles.subjectStat}>
                 <Text style={styles.subjectStatIcon}>📖</Text>
-                <Text style={[styles.subjectStatText, { color: T.colors.success }]}>
+                <Text style={[styles.subjectStatText, { color: T.colors.successText }]}>
                   {subject.weeklyStudyHoursNeeded}h estudio
                 </Text>
               </View>
@@ -215,7 +216,7 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
               <View style={styles.weekStatsRow}>
                 <View style={styles.weekStatCard}>
                   <Text style={styles.weekStatLabel}>Completado</Text>
-                  <Text style={[styles.weekStatValue, { color: T.colors.success }]}>
+                  <Text style={[styles.weekStatValue, { color: T.colors.successText }]}>
                     {hoursThisWeek.toFixed(1)}h
                   </Text>
                 </View>
@@ -268,12 +269,12 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
           <Text style={[styles.totalValue, { color: T.colors.primary }]}>{totalCredits}</Text>
         </View>
         <View style={[styles.totalCard, { backgroundColor: colors.healthSoft }]}>
-          <Text style={[styles.totalLabel, { color: T.colors.secondary }]}>Clase/sem</Text>
-          <Text style={[styles.totalValue, { color: T.colors.secondary }]}>{totalClassHours}h</Text>
+          <Text style={[styles.totalLabel, { color: T.colors.secondaryText }]}>Clase/sem</Text>
+          <Text style={[styles.totalValue, { color: T.colors.secondaryText }]}>{totalClassHours}h</Text>
         </View>
         <View style={[styles.totalCard, { backgroundColor: colors.warningSoft }]}>
-          <Text style={[styles.totalLabel, { color: T.colors.success }]}>Estudio/sem</Text>
-          <Text style={[styles.totalValue, { color: T.colors.success }]}>{totalStudyHours}h</Text>
+          <Text style={[styles.totalLabel, { color: T.colors.successText }]}>Estudio/sem</Text>
+          <Text style={[styles.totalValue, { color: T.colors.successText }]}>{totalStudyHours}h</Text>
         </View>
       </View>
 
@@ -325,7 +326,8 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (T: UniversidadTheme) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: T.colors.background,
@@ -595,7 +597,7 @@ const styles = StyleSheet.create({
   deleteText: {
     fontSize: T.typography.bodySmall,
     fontWeight: T.typography.medium as '500',
-    color: T.colors.error,
+    color: T.colors.errorText,
   },
   
   // Empty State

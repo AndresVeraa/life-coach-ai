@@ -11,7 +11,6 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  StatusBar,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useUniversityStore, useCurrentWeekSummary, useDaysUntilNextEvaluation } from '../university.store';
@@ -19,11 +18,10 @@ import { WeeklyView } from '../components/WeeklyView';
 import { CalendarView } from '../components/CalendarView';
 import { SubjectsView } from '../components/SubjectsView';
 import { AddSubjectModal } from '../components/AddSubjectModal';
-import { UNIVERSIDAD_THEME } from '../constants/theme';
+import { makeUniversidadTheme, type UniversidadTheme } from '../constants/theme';
 import type { Subject } from '@/types/university.types';
 import { useTheme } from '@/theme/ThemeContext';
 
-const T = UNIVERSIDAD_THEME;
 
 type TabType = 'semana' | 'calendario' | 'materias';
 
@@ -34,7 +32,9 @@ const TABS: { id: TabType; label: string; icon: string }[] = [
 ];
 
 export const UniversityScheduleScreen = () => {
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
+  const T = useMemo(() => makeUniversidadTheme(colors), [colors]);
+  const styles = useMemo(() => makeStyles(T), [T]);
   const [activeTab, setActiveTab] = useState<TabType>('semana');
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
@@ -147,19 +147,13 @@ export const UniversityScheduleScreen = () => {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg.base }]}>
-      <StatusBar
-        barStyle={isDark ? 'light-content' : 'dark-content'}
-        backgroundColor={colors.bg.base}
-      />
-      
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.bg.surface1, borderBottomColor: colors.border.subtle }]}>
         <View style={styles.headerTop}>
           <View style={styles.headerTitleContainer}>
             <Text style={styles.headerEmoji}>🎓</Text>
             <View>
-              <Text style={[styles.headerTitle, { color: colors.brand.primary }]}>Universidad</Text>
-              <Text style={[styles.headerSubtitle, { color: colors.text.secondary }]}>Semestre 2026-1</Text>
+              <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Semestre 2026-1</Text>
             </View>
           </View>
           
@@ -170,6 +164,8 @@ export const UniversityScheduleScreen = () => {
               setShowAddModal(true);
             }}
             activeOpacity={0.8}
+            accessibilityRole="button"
+            accessibilityLabel="Agregar materia"
           >
             <View style={[styles.addButton, { backgroundColor: colors.brand.primary }]}>
               <Text style={styles.addButtonIcon}>+</Text>
@@ -189,13 +185,13 @@ export const UniversityScheduleScreen = () => {
             <Text style={styles.statLabel}>Materias</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: colors.health }]}>
+            <Text style={[styles.statNumber, { color: colors.info.text }]}>
               {stats.hoursCompleted}/{stats.hoursNeeded}
             </Text>
             <Text style={styles.statLabel}>Horas/Semana</Text>
           </View>
           <View style={styles.statCard}>
-            <Text style={[styles.statNumber, { color: colors.warning.DEFAULT }]}>
+            <Text style={[styles.statNumber, { color: colors.warning.text }]}>
               {stats.completionRate}%
             </Text>
             <Text style={styles.statLabel}>Completado</Text>
@@ -244,7 +240,8 @@ export const UniversityScheduleScreen = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (T: UniversidadTheme) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: T.colors.background,
@@ -252,7 +249,7 @@ const styles = StyleSheet.create({
   
   // Header
   header: {
-    paddingTop: (StatusBar.currentHeight || 44) + T.spacing.sm,
+    paddingTop: T.spacing.md,
     paddingHorizontal: T.spacing.lg,
     paddingBottom: T.spacing.md,
     backgroundColor: T.colors.background,
@@ -274,7 +271,7 @@ const styles = StyleSheet.create({
     marginRight: T.spacing.md,
   },
   headerTitle: {
-    fontSize: T.typography.h1,
+    fontSize: T.typography.h3,
     fontWeight: T.typography.bold as '700',
     color: T.colors.textPrimary,
     letterSpacing: -0.5,
@@ -296,7 +293,7 @@ const styles = StyleSheet.create({
   addButtonIcon: {
     fontSize: 28,
     fontWeight: T.typography.bold as '700',
-    color: T.colors.textPrimary,
+    color: T.colors.onPrimary,
     marginTop: -2,
   },
   
@@ -368,7 +365,7 @@ const styles = StyleSheet.create({
     fontWeight: T.typography.black as '900',
   },
   statLabel: {
-    fontSize: T.typography.micro,
+    fontSize: T.typography.caption,
     color: T.colors.textSecondary,
     marginTop: T.spacing.xs,
     textTransform: 'uppercase',

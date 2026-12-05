@@ -3,7 +3,7 @@
  * Life Coach AI - Dark Luxury Wellness Theme
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -28,10 +28,9 @@ import {
   PREDEFINED_COLORS,
   calculateWeeklyStudyHours,
 } from '@/types/university.types';
-import { UNIVERSIDAD_THEME, SUBJECT_TYPE_THEME } from '../constants/theme';
+import { makeUniversidadTheme, getSubjectTypeTheme, type UniversidadTheme } from '../constants/theme';
 import { useTheme } from '@/theme/ThemeContext';
 
-const T = UNIVERSIDAD_THEME;
 
 const SUBJECT_TYPES: { id: SubjectType; label: string; icon: string }[] = [
   { id: 'tecnica', label: 'Técnica', icon: '📘' },
@@ -63,7 +62,9 @@ const initialSession: ClassSessionFormData = {
 };
 
 export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectModalProps) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
+  const T = useMemo(() => makeUniversidadTheme(colors), [colors]);
+  const styles = useMemo(() => makeStyles(T), [T]);
   const addSubject = useUniversityStore(state => state.addSubject);
   const updateSubject = useUniversityStore(state => state.updateSubject);
   
@@ -373,7 +374,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
             <Text style={styles.inputLabel}>Tipo de materia</Text>
             <View style={styles.typesGrid}>
               {SUBJECT_TYPES.map(t => {
-                const typeTheme = SUBJECT_TYPE_THEME[t.id];
+                const typeTheme = getSubjectTypeTheme(isDark)[t.id];
                 const isSelected = type === t.id;
                 return (
                   <TouchableOpacity
@@ -476,9 +477,9 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
               <View style={styles.calculationStat}>
                 <View style={styles.calculationStatHeader}>
                   <Text style={styles.calculationStatIcon}>📖</Text>
-                  <Text style={[styles.calculationStatLabel, { color: T.colors.success }]}>Estudio</Text>
+                  <Text style={[styles.calculationStatLabel, { color: T.colors.successText }]}>Estudio</Text>
                 </View>
-                <Text style={[styles.calculationStatValue, { color: T.colors.success }]}>
+                <Text style={[styles.calculationStatValue, { color: T.colors.successText }]}>
                   {weeklyStudyHours}h
                 </Text>
                 <Text style={styles.calculationStatSub}>independiente/sem</Text>
@@ -493,7 +494,8 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (T: UniversidadTheme) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: T.colors.background,
@@ -603,7 +605,7 @@ const styles = StyleSheet.create({
     color: T.colors.textSecondary,
   },
   creditChipTextActive: {
-    color: '#FFFFFF',
+    color: T.colors.onPrimary,
   },
   
   // Types
@@ -646,7 +648,7 @@ const styles = StyleSheet.create({
   },
   colorCheck: {
     fontSize: 18,
-    color: '#FFFFFF',
+    color: T.colors.onPrimary,
     fontWeight: '700',
   },
   
@@ -722,7 +724,7 @@ const styles = StyleSheet.create({
     color: T.colors.textSecondary,
   },
   dayChipTextActive: {
-    color: '#FFFFFF',
+    color: T.colors.onPrimary,
     fontWeight: T.typography.semibold as '600',
   },
   timeRow: {

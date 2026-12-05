@@ -3,7 +3,7 @@
  * Life Coach AI - Dark Luxury Wellness Theme
  */
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,10 +17,9 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import { useUniversityStore, useCurrentWeekSummary } from '../university.store';
 import { StudyBlock, DayOfWeek, DAYS_OF_WEEK } from '@/types/university.types';
-import { UNIVERSIDAD_THEME } from '../constants/theme';
+import { makeUniversidadTheme, type UniversidadTheme } from '../constants/theme';
 import { useTheme } from '@/theme/ThemeContext';
 
-const T = UNIVERSIDAD_THEME;
 const HOURS = Array.from({ length: 16 }, (_, i) => i + 7); // 7:00 - 22:00
 const HOUR_HEIGHT = 60;
 const DAY_WIDTH = (Dimensions.get('window').width - 60) / 6; // 6 días
@@ -36,6 +35,8 @@ const DAY_LABELS: Record<DayOfWeek, string> = {
 
 export const WeeklyView = () => {
   const { colors } = useTheme();
+  const T = useMemo(() => makeUniversidadTheme(colors), [colors]);
+  const styles = useMemo(() => makeStyles(T), [T]);
   const scrollRef = useRef<ScrollView>(null);
   const [currentWeekStart, setCurrentWeekStart] = useState(() => getWeekStart(new Date()));
   const [selectedBlock, setSelectedBlock] = useState<StudyBlock | null>(null);
@@ -376,7 +377,8 @@ export const WeeklyView = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (T: UniversidadTheme) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: T.colors.background,
@@ -481,7 +483,7 @@ const styles = StyleSheet.create({
     color: T.colors.textPrimary,
   },
   dayNumberTextToday: {
-    color: '#FFFFFF',
+    color: T.colors.onPrimary,
   },
   
   // Grid
@@ -539,18 +541,18 @@ const styles = StyleSheet.create({
   eventCode: {
     fontSize: T.typography.caption,
     fontWeight: T.typography.semibold as '600',
-    color: '#FFFFFF',
+    color: T.colors.onPrimary,
     maxWidth: DAY_WIDTH - 30,
   },
   eventEmoji: {
-    fontSize: 10,
+    fontSize: 12,
   },
   eventTime: {
-    fontSize: T.typography.micro,
+    fontSize: T.typography.caption,
     color: 'rgba(255, 255, 255, 0.8)',
   },
   eventType: {
-    fontSize: T.typography.micro,
+    fontSize: T.typography.caption,
     color: 'rgba(255, 255, 255, 0.7)',
   },
 
@@ -641,7 +643,7 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(248, 113, 113, 0.25)',
   },
   modalDeleteText: {
-    color: T.colors.error,
+    color: T.colors.errorText,
   },
 });
 

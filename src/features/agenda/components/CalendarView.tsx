@@ -3,7 +3,7 @@
  * Life Coach AI - Dark Luxury Wellness Theme
  */
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -13,10 +13,9 @@ import {
 } from 'react-native';
 import { useUniversityStore } from '../university.store';
 import { AcademicEvent, ACADEMIC_CALENDAR_2026_1 } from '@/types/university.types';
-import { UNIVERSIDAD_THEME } from '../constants/theme';
+import { makeUniversidadTheme, type UniversidadTheme } from '../constants/theme';
 import { useTheme } from '@/theme/ThemeContext';
 
-const T = UNIVERSIDAD_THEME;
 
 const MONTHS = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -26,6 +25,8 @@ const DAYS_HEADER = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 export const CalendarView = () => {
   const { colors } = useTheme();
+  const T = useMemo(() => makeUniversidadTheme(colors), [colors]);
+  const styles = useMemo(() => makeStyles(T), [T]);
   const [currentMonth, setCurrentMonth] = useState(3); // Marzo (inicio semestre)
   const [currentYear, setCurrentYear] = useState(2026);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -304,7 +305,8 @@ export const CalendarView = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const makeStyles = (T: UniversidadTheme) =>
+  StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: T.colors.background,
@@ -419,7 +421,7 @@ const styles = StyleSheet.create({
     color: T.colors.textPrimary,
   },
   dayTextToday: {
-    color: '#FFFFFF',
+    color: T.colors.onPrimary,
     fontWeight: T.typography.bold as '700',
   },
   dayTextSelected: {
@@ -540,7 +542,7 @@ const styles = StyleSheet.create({
   },
   studyBlockCheck: {
     fontSize: T.typography.caption,
-    color: T.colors.success,
+    color: T.colors.successText,
   },
   
   // Upcoming Events Section
