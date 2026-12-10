@@ -7,6 +7,7 @@ import {
   cancelTaskReminder,
 } from '@/services/notifications/notificationService';
 import { getConfig } from '@/constants/config';
+import { dedupeIds, newId } from '@/shared/utils/id';
 
 export type Priority = 'urgent' | 'medium' | 'normal';
 export type Tag = 'universidad' | 'personal' | 'proyectos';
@@ -145,8 +146,13 @@ for (let h = 6; h <= 22; h++) {
   if (h < 22) TIME_SLOTS.push(`${h.toString().padStart(2, '0')}:30`);
 }
 
-export const timeToDecimal = (time: string): number => {
-  const [h, m] = time.split(':').map(Number);
+/** "08:30" → 8.5. Devuelve NaN si el texto no es una hora válida (HH:MM). */
+export const timeToDecimal = (time: string | undefined | null): number => {
+  const match = /^(\d{1,2}):(\d{2})$/.exec((time ?? '').trim());
+  if (!match) return NaN;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (h > 24 || m > 59 || (h === 24 && m > 0)) return NaN;
   return h + m / 60;
 };
 
@@ -179,7 +185,7 @@ export const useTasksStore = create<TasksState>()(
         const baseTask = typeof taskData === 'string' ? { title: taskData } : taskData;
 
         const newTask: Task = {
-          id: Date.now().toString(),
+          id: newId(),
           title: baseTask.title,
           completed: false,
           priority: baseTask.priority ?? 'normal',
@@ -323,6 +329,15 @@ export const useTasksStore = create<TasksState>()(
     {
       name: 'tasks-v2-storage',
       storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      // v0 → v1: IDs con Date.now() podían repetirse (marcar uno marcaba otros)
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as { tasks?: Task[] };
+        if (version < 1 && Array.isArray(state.tasks)) {
+          return { ...state, tasks: dedupeIds(state.tasks).items } as TasksState;
+        }
+        return state as TasksState;
+      },
       onRehydrateStorage: () => (state) => {
         if (!state || state.tasks.length > 0) return;
 

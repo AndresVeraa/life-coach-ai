@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { dedupeIds, newId } from '@/shared/utils/id';
 
 // --- Notas interactivas (post-its) vinculadas a un bloque ---
 export interface BlockNote {
@@ -56,7 +57,7 @@ export const useScheduleStore = create<ScheduleState>()(
         set((state) => ({
           blocks: [
             ...state.blocks,
-            { ...block, id: Date.now().toString() },
+            { ...block, id: newId() },
           ],
         })),
 
@@ -91,7 +92,7 @@ export const useScheduleStore = create<ScheduleState>()(
           blocks: state.blocks.map((b) => {
             if (b.id !== blockId) return b;
             const note: BlockNote = {
-              id: Date.now().toString() + Math.random().toString(36).slice(2, 5),
+              id: newId(),
               text,
               done: false,
               createdAt: Date.now(),
@@ -127,6 +128,18 @@ export const useScheduleStore = create<ScheduleState>()(
     {
       name: 'schedule-storage',
       storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      // v0 → v1: IDs con Date.now() podían repetirse; se reasignan los duplicados
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as { blocks?: ScheduleBlock[] };
+        if (version < 1 && Array.isArray(state.blocks)) {
+          const blocks = dedupeIds(state.blocks).items.map((b) =>
+            b.notes ? { ...b, notes: dedupeIds(b.notes).items } : b
+          );
+          return { ...state, blocks } as ScheduleState;
+        }
+        return state as ScheduleState;
+      },
     }
   )
 );

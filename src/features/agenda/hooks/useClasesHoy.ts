@@ -6,6 +6,7 @@
 import { useMemo } from 'react';
 import { useUniversityStore, useTodaySchedule, useDaysUntilNextEvaluation } from '../university.store';
 import type { Subject, ClassSession, DayOfWeek } from '@/types/university.types';
+import { toLocalDateKey } from '@/shared/utils/date';
 
 // ============================================
 // TIPOS
@@ -335,14 +336,14 @@ export function useClasesParaTimeline(dayIndex: number): ClaseTimeline[] {
     const daysToTarget = dayIndex - currentDayIndex;
     const targetDate = new Date(today);
     targetDate.setDate(today.getDate() + daysToTarget);
-    const targetDateStr = targetDate.toISOString().split('T')[0];
+    const targetDateStr = toLocalDateKey(targetDate);
     
     studyBlocks.forEach((block) => {
       // Verificar si el bloque es de este día (por fecha o por día de semana)
-      const matchesByDate = block.date === targetDateStr;
-      const matchesByDay = block.day === dayOfWeek;
+      // Un bloque con fecha solo aparece ese día (no todas las semanas)
+      const matches = block.date ? block.date === targetDateStr : block.day === dayOfWeek;
       
-      if (matchesByDate || matchesByDay) {
+      if (matches) {
         const subject = subjects.find(s => s.id === block.subjectId);
         if (!subject) return;
         

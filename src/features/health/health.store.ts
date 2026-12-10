@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { parseDateKey, toLocalDateKey } from '@/shared/utils/date';
+import { newId } from '@/shared/utils/id';
 
 export type SleepQuality = 'malo' | 'regular' | 'bueno' | 'excelente';
 export type TrendDirection = 'mejorando' | 'empeorando' | 'estable';
@@ -128,13 +130,13 @@ const emptyLegacyMetrics: LegacyMetrics = {
   totalRecordsMonth: 0,
 };
 
+// Fecha local del teléfono (no UTC): ver src/shared/utils/date.ts
 function toISODate(date: Date = new Date()): string {
-  return date.toISOString().split('T')[0];
+  return toLocalDateKey(date);
 }
 
 function fromISODate(isoDate: string): Date {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  return new Date(year, (month || 1) - 1, day || 1);
+  return parseDateKey(isoDate);
 }
 
 function toMinutes(time: string): number {
@@ -399,7 +401,7 @@ export const useHealthStore = create<HealthState>()(
         set(state => {
           const normalized = normalizeInput(record);
           const withoutSameDate = state.sleepRecords.filter(item => item.date !== normalized.date);
-          const nextRecords = [{ ...normalized, id: Date.now().toString() }, ...withoutSameDate];
+          const nextRecords = [{ ...normalized, id: newId() }, ...withoutSameDate];
           return {
             ...state,
             ...recomputeDerived(nextRecords),

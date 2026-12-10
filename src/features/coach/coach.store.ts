@@ -4,6 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { sendMessageToGemini, ToolCall } from '@/services/api/geminiService';
 import { useTasksStore } from '@/features/tasks/tasks.store';
 import { useScheduleStore, SCHEDULE_COLORS } from '@/store/schedule.store';
+import { newId } from '@/shared/utils/id';
 
 // --- Types ---
 export interface ActionResult {
@@ -101,7 +102,7 @@ export const useCoachStore = create<CoachStore>()(
 
       addMessage: (text, role, actions) => {
         const message: CoachMessageItem = {
-          id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+          id: newId(),
           text,
           role,
           createdAt: Date.now(),
@@ -157,7 +158,7 @@ export const useCoachStore = create<CoachStore>()(
 
       addErrorMessage: (text: string, retryText: string) => {
         const message: CoachMessageItem = {
-          id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+          id: newId(),
           text,
           role: 'assistant',
           createdAt: Date.now(),

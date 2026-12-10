@@ -20,6 +20,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { SleepQuality, SleepRecord, WeeklyPoint, useHealthStore } from './health.store';
 import { useTheme } from '@/theme/ThemeContext';
 import type { ColorPalette } from '@/theme/tokens';
+import { useToday } from '@/shared/hooks/useToday';
 
 const { width: screenWidth } = Dimensions.get('window');
 
@@ -102,11 +103,13 @@ function formatDateShort(isoDate: string): string {
 }
 
 function formatDateLong(isoDate: string): string {
-  return new Date(`${isoDate}T00:00:00`).toLocaleDateString('es-ES', {
+  const text = new Date(`${isoDate}T00:00:00`).toLocaleDateString('es-ES', {
     weekday: 'long',
     day: 'numeric',
     month: 'long',
   });
+  // Solo la primera letra en mayúscula ("Jueves, 10 de diciembre")
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function getTrendMeta(colors: ColorPalette, direction: 'mejorando' | 'empeorando' | 'estable') {
@@ -236,7 +239,8 @@ export const HealthScreen: React.FC = () => {
   const saveScale = useRef(new Animated.Value(1)).current;
   const barAnimations = useRef(Array.from({ length: 7 }, () => new Animated.Value(0))).current;
 
-  const todayIso = useMemo(() => new Date().toISOString().split('T')[0], []);
+  // Día local del teléfono; cambia solo a medianoche o al volver a la app
+  const { key: todayIso } = useToday();
 
   const todayRecord = useMemo(
     () => sleepRecords.find(record => record.date === todayIso),
@@ -872,7 +876,6 @@ const makeStyles = (colors: ColorPalette) =>
     marginBottom: 10,
     color: colors.text.secondary,
     fontSize: 12,
-    textTransform: 'capitalize',
   },
   todayTagRow: {
     marginBottom: 10,
