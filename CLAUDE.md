@@ -34,8 +34,7 @@ All variables must be prefixed with `EXPO_PUBLIC_` to be accessible in the clien
 
 - `EXPO_PUBLIC_SUPABASE_URL`: Supabase project URL
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY`: Supabase anonymous key
-- `EXPO_PUBLIC_GEMINI_API_KEY`: Google Gemini API Key (Primary AI)
-- `EXPO_PUBLIC_OPENAI_API_KEY`: OpenAI API Key (Fallback AI)
+- AI keys are NOT client variables: anything prefixed `EXPO_PUBLIC_` ships inside the app bundle. The Gemini key lives only as a Supabase secret used by the Edge Function `supabase/functions/coach-ai` (`supabase secrets set GEMINI_API_KEY=...`).
 - `EXPO_PUBLIC_DEBUG_MODE`: Set to `true` for enhanced logging
 - `EXPO_PUBLIC_EAS_PROJECT_ID`: Expo Application Services project ID (required for EAS builds)
 
@@ -114,8 +113,10 @@ The project is a React Native application built with Expo, utilizing a feature-b
 
 ## Testing
 
-- Automated tests are not yet configured in this repository. When tests are added, they can be run using Jest (the default testing framework for Expo) with the command `npm test` or `expo test`.
-- Unit tests should be placed alongside the files they test or in a `__tests__` directory.
+- Run `npm test` (Jest, preset `jest-expo`). Tests live in `src/**/__tests__/*.test.ts`.
+- Tests run with `TZ=America/Bogota` (`jest.global-setup.js`); `jest.setup.js` mocks AsyncStorage and expo-crypto.
+- Dates: always use `src/shared/utils/date.ts` (local `YYYY-MM-DD` keys). Never `toISOString()` for a day or `new Date('YYYY-MM-DD')` (UTC → wrong day in UTC-5).
+- IDs: always `newId()` from `src/shared/utils/id.ts` (UUID), never `Date.now()`.
 - End-to-end testing can be performed with Detox (if configured).
 - Example test structure: `src/features/tasks/__tests__/tasks.store.test.ts` for Zustand store logic.
 
