@@ -56,7 +56,7 @@ The project is a React Native application built with Expo, utilizing a feature-b
   - `src/services/background/`: Background task execution (e.g., sync, notifications)
   - `src/services/notifications/`: Push notification handling and scheduling
   - `src/services/deviceUsage/`: Logic for tracking device activity, distractions, and usage patterns
-  - `src/services/api/`: AI service implementations (`aiService.ts` with Gemini/OpenAI fallback, `geminiService.ts`)
+  - `src/services/api/`: `geminiService.ts`, the Coach client: it calls the Supabase Edge Function `coach-ai` with the user's token and parses tool calls
 - `src/screens/`: Top-level page components that assemble features and services into full screens (e.g., `CoachScreen.tsx`, `TasksScreen.tsx`). Alternatively, screens can be placed in `src/app/` for Expo router-based navigation.
 - `src/app/`: Expo router-based navigation (file-based routing). Each file under this directory represents a screen route.
 - `src/components/`: Shared, reusable UI components used across features (buttons, inputs, modals, etc.)
@@ -73,11 +73,7 @@ The project is a React Native application built with Expo, utilizing a feature-b
 - **State Management**: Uses Zustand for lightweight, scalable state handling. Feature-specific stores in `src/features/*/*.store.ts` and global store in `src/store/`.
 - **Styling**: NativeWind (Tailwind CSS for React Native) for consistent and rapid UI development. Custom design tokens in `src/theme/tokens.ts` provide semantic colors (brand, success, warning, danger, info) and grayscale shades.
 - **Backend**: Supabase for authentication (email/password, social), database (PostgreSQL), real-time capabilities, and file storage.
-- **AI Integration**: `aiService.ts` implements a multi-provider fallback strategy (Gemini → OpenAI). It expects LLM responses to contain specific tags for parsing:
-  - `<DIAGNOSTICO>`: Diagnostic assessment
-  - `<RETO_24H>`: 24-hour challenge
-  - `<LIBRO_RECOMENDADO>`: Book recommendation
-  The service extracts these tags and presents structured data to the UI. Any modifications to AI prompts must maintain these tags for proper parsing.
+- **AI Integration (Coach)**: `geminiService.ts` sends the conversation to the Edge Function `supabase/functions/coach-ai`, which holds the Gemini key as a server secret. The Coach acts only through structured tool calls (JSON blocks such as `add_habit` and `add_schedule_block`) that `coach.store.ts` executes against the real stores. Each executed action returns an `ActionResult` with `entityType`, `entityId` and `date`, so the UI can offer "Ver en Hoy" and "Deshacer". There is no tag-based response parsing.
 - **Responsiveness & Theme**: UI components use flexible layouts, responsive grids, and touch target sizing (≥48dp). Colors are sourced exclusively from the token system to allow easy theming changes.
 - **Routing**: Hybrid approach using Expo router (`src/app/`) for primary navigation and custom navigators (`src/navigation/`) for complex flows (e.g., auth stack, modal presentation).
 
@@ -94,7 +90,7 @@ The project is a React Native application built with Expo, utilizing a feature-b
   4. Clear Metro cache: `npm start -c`
   5. Reinstall Expo Go and connect manually via `exp://[IP]:19000`
 - **Theme / Color Issues**: Verify `src/theme/tokens.ts` exports are correct (`export { darkColors as colors };`) for Metro compatibility. Always import via `import { colors } from '@/theme/tokens'`.
-- **AI Service Errors**: Check API keys in `.env` and ensure tag-based parsing expectations match LLM prompts. Verify that the service fallback logic works correctly.
+- **AI Service Errors**: The Gemini key is a Supabase secret (`supabase secrets set GEMINI_API_KEY=...`), never a client variable. Check that the `coach-ai` function is deployed and that the tool-call JSON in the prompt matches what `executeToolCall` in `coach.store.ts` expects.
 - **Type Errors**: Run `npx tsc --noEmit` to check for TypeScript issues.
 - **Linting / Formatting**: Not yet configured; consider adding ESLint and Prettier (see Code Quality section).
 
@@ -131,11 +127,7 @@ The project is a React Native application built with Expo, utilizing a feature-b
   - `feature-name.feature.store.ts`: Zustand store for state management
   - `feature-name.feature.types.ts`: TypeScript types (if needed)
   - Hooks and utils as needed within the feature directory
-- The AI service expects LLM responses to contain specific tags for parsing:
-  - `<DIAGNOSTICO>`: Diagnostic assessment
-  - `<RETO_24H>`: 24-hour challenge
-  - `<LIBRO_RECOMENDADO>`: Book recommendation
-  Ensure any modifications to AI prompts maintain these tags for proper parsing.
+- When changing the Coach prompt or adding a tool, update the tool-call JSON in `geminiService.ts` and the matching `case` in `executeToolCall` (`coach.store.ts`) together, and return `entityType`/`entityId` for anything the tool creates.
 - For responsive design, use `flex`, `flexWrap`, `gap`, and avoid fixed dimensions where possible. Use `Pressable` or `TouchableOpacity` with adequate hit padding.
 - To check for breaking changes in dependencies, run `npm outdated` periodically.
 - Keep component files small and focused; extract complex logic into custom hooks or utils.
