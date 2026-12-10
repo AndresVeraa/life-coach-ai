@@ -15,6 +15,7 @@ import { isDateKey } from '@/shared/utils/date';
 import type { Task } from '@/features/tasks/tasks.store';
 import type { Goal, GoalPatch, NewGoalInput, NewStepInput, Step, StepPatch } from './goals.types';
 import { moveStepTo, nextOrder, normalizeSchedule, renumberGroup, taskToStep } from './goals.logic';
+import { syncStepReminder } from './stepReminders';
 
 export interface GoalsState {
   goals: Goal[];
@@ -51,7 +52,12 @@ export interface GoalsState {
 
 export const useGoalsStore = create<GoalsState>()(
   persist(
-    (set, get) => ({
+    (set, get) => {
+      /** Reprograma o cancela el recordatorio tras cambiar un paso */
+      const remind = (...ids: string[]) =>
+        ids.forEach((id) => void syncStepReminder(id, get().steps.find((st) => st.id === id)));
+
+      return {
       goals: [],
       steps: [],
 
@@ -88,7 +94,8 @@ export const useGoalsStore = create<GoalsState>()(
           goals: s.goals.map((g) => (g.id === id ? { ...g, completedAt: completed ? Date.now() : null } : g)),
         })),
 
-      removeGoal: (id, options) =>
+      removeGoal: (id, options) => {
+        const removed = options?.keepSteps ? [] : get().steps.filter((st) => st.goalId === id).map((st) => st.id);
         set((s) => {
           const goals = s.goals.filter((g) => g.id !== id);
           if (!options?.keepSteps) return { goals, steps: s.steps.filter((st) => st.goalId !== id) };
@@ -105,7 +112,9 @@ export const useGoalsStore = create<GoalsState>()(
             goals,
             steps: s.steps.map((st) => (own.has(st.id) ? { ...st, goalId: null, order: reorder.get(st.id)! } : st)),
           };
-        }),
+        });
+        remind(...removed);
+      },
 
       addStep: (input) => {
         const title = input.title.trim();
@@ -125,10 +134,11 @@ export const useGoalsStore = create<GoalsState>()(
           createdAt: Date.now(),
         };
         set((s) => ({ steps: [...s.steps, step] }));
+        remind(step.id);
         return step.id;
       },
 
-      updateStep: (id, patch) =>
+      updateStep: (id, patch) => {
         set((s) => {
           const current = s.steps.find((st) => st.id === id);
           if (!current) return s;
@@ -148,28 +158,36 @@ export const useGoalsStore = create<GoalsState>()(
           let steps = s.steps.map((st) => (st.id === id ? next : st));
           if (movedGroup) steps = renumberGroup(steps, current.goalId);
           return { steps };
-        }),
+        });
+        remind(id);
+      },
 
-      toggleStep: (id) =>
+      toggleStep: (id) => {
         set((s) => ({
           steps: s.steps.map((st) =>
             st.id === id ? { ...st, done: !st.done, doneAt: st.done ? null : Date.now() } : st
           ),
-        })),
+        }));
+        remind(id);
+      },
 
-      removeStep: (id) =>
+      removeStep: (id) => {
         set((s) => {
           const step = s.steps.find((st) => st.id === id);
           if (!step) return s;
           return { steps: renumberGroup(s.steps.filter((st) => st.id !== id), step.goalId) };
-        }),
+        });
+        remind(id);
+      },
 
       moveStep: (id, toIndex) => set((s) => ({ steps: moveStepTo(s.steps, id, toIndex) })),
 
-      scheduleStep: (id, date, time = null) =>
+      scheduleStep: (id, date, time = null) => {
         set((s) => ({
           steps: s.steps.map((st) => (st.id === id ? { ...st, ...normalizeSchedule(date, time) } : st)),
-        })),
+        }));
+        remind(id);
+      },
 
       importLooseTasks: (tasks) => {
         const imported = new Set(get().steps.map((st) => st.sourceTaskId).filter(Boolean));
@@ -185,9 +203,11 @@ export const useGoalsStore = create<GoalsState>()(
             order++;
           });
         if (fresh.length) set((s) => ({ steps: [...s.steps, ...fresh] }));
+        remind(...fresh.map((st) => st.id));
         return fresh.length;
       },
-    }),
+    };
+    },
     {
       name: 'goals-storage',
       storage: createJSONStorage(() => AsyncStorage),

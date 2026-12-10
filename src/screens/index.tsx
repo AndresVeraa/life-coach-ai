@@ -13,23 +13,35 @@ import {
   PanResponder,
   Pressable,
   Switch,
-  useWindowDimensions,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useScheduleStore, SCHEDULE_COLORS } from '../store/schedule.store';
 import type { ScheduleBlock, BlockNote } from '../store/schedule.store';
-import { useTasksStore, getPriorityConfig, getCategoryConfig, timeToDecimal } from '@/features/tasks/tasks.store';
+import { useTasksStore, getCategoryConfig, timeToDecimal } from '@/features/tasks/tasks.store';
 import { useHealthStore } from '../features/health/health.store';
-import { useClasesParaTimeline, ClaseTimeline, useUniversityStats, useProximaClase, ClaseHoy } from '../features/agenda/hooks/useClasesHoy';
+import { useClasesParaTimeline, ClaseTimeline } from '../features/agenda/hooks/useClasesHoy';
 import { useUniversityStore, useDaysUntilNextEvaluation } from '../features/agenda/university.store';
 import { useTheme } from '@/theme/ThemeContext';
 import type { ColorPalette } from '@/theme/tokens';
 import { useToday } from '@/shared/hooks/useToday';
-import { addDaysToKey, toLocalDateKey } from '@/shared/utils/date';
+import { addDaysToKey, isSameLocalDay, parseDateKey } from '@/shared/utils/date';
 import { blocksForDate, isBlockDoneOn } from '@/features/home/commitments';
-import { ACTIONS } from '@/shared/copy/vocabulary';
+import { ACTIONS, CONCEPTS } from '@/shared/copy/vocabulary';
+import { buildDayAgenda, dayProgress, minToHHmm, pickNow, type DayItem } from '@/features/home/dayAgenda';
+import { useGoalsStore } from '@/features/goals/goals.store';
+import { focusTargetFromItem } from '@/features/focus/focus.types';
+import { useStartFocus } from '@/features/focus/useStartFocus';
+import { TodayHeader } from '@/features/home/components/TodayHeader';
+import { WeekStrip, type WeekDay } from '@/features/home/components/WeekStrip';
+import { NowCard } from '@/features/home/components/NowCard';
+import { DayList } from '@/features/home/components/DayList';
+import { AddSheet, type AddChoice } from '@/features/home/components/AddSheet';
+import { StepSheet } from '@/features/home/components/StepSheet';
+import { RoutineSheet } from '@/features/home/components/RoutineSheet';
+import { itemIcon, KIND_LABEL } from '@/features/home/components/itemVisuals';
+import { SegmentedControl, UI_ICONS } from '@/shared/ui';
+import { Ionicons } from '@expo/vector-icons';
 import {
   HOUR_HEIGHT,
   MIN_ITEM_MINUTES,
@@ -48,6 +60,8 @@ type NavigationProp = NativeStackNavigationProp<any>;
 
 const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const FULL_DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+/** Nombre del día en el horario de Universidad (índice 0 = domingo, sin clases) */
+const DAY_NAMES = ['', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
 /** Ancho de la columna de horas a la izquierda de la línea de tiempo */
 const TIME_GUTTER = 48;
 /** Mitad de la altura de las líneas marcadoras (ahora, despertar, dormir) */
@@ -66,33 +80,21 @@ const TIME_OPTIONS: { label: string; value: number }[] = Array.from({ length: 97
 }));
 const START_TIME_OPTIONS = TIME_OPTIONS.filter((t) => t.value < 24);
 
-type ScheduledTaskItem = ReturnType<typeof useTasksStore.getState>['tasks'][number] & {
-  hour: number;
-  isHabit?: boolean;
-};
+type ViewMode = 'lista' | 'horas';
+const MONTHS_SHORT = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
 type TimelineItem = TimeSpan &
   (
     | { kind: 'block'; key: string; block: ScheduleBlock }
     | { kind: 'clase'; key: string; clase: ClaseTimeline }
-    | { kind: 'task'; key: string; task: ScheduledTaskItem }
+    | { kind: 'task'; key: string; item: DayItem }
     | { kind: 'prep'; key: string; title: string; color: string }
   );
-
-// Responsive helper
-const rs = (base: number, w: number) => {
-  const scale = Math.min(1, Math.max(0.85, w / 400));
-  return Math.round(base * scale);
-};
 
 export default function Home() {
   const { colors, isDark } = useTheme();
   const CATEGORY_CONFIG = useMemo(() => getCategoryConfig(isDark), [isDark]);
-  const TASK_PRIORITY = useMemo(() => getPriorityConfig(isDark), [isDark]);
   const styles = useMemo(() => makeStyles(colors), [colors]);
-  const insets = useSafeAreaInsets();
-  const { width: W } = useWindowDimensions();
-  const isSmallScreen = W < 360;
   
   // Día local actual; se actualiza solo a medianoche y al volver a la app
   const { key: todayKeyStr, dayIndex: todayIndex } = useToday();
@@ -148,6 +150,18 @@ export default function Home() {
   const [notesBlock, setNotesBlock] = useState<ScheduleBlock | null>(null);
   const [noteInput, setNoteInput] = useState('');
   const { tasks: allTasks, toggleTask, checkDailyReset } = useTasksStore();
+  const steps = useGoalsStore((s) => s.steps);
+  const goals = useGoalsStore((s) => s.goals);
+  const toggleStep = useGoalsStore((s) => s.toggleStep);
+  const studyBlocks = useUniversityStore((s) => s.studyBlocks);
+  const academicCalendar = useUniversityStore((s) => s.academicCalendar);
+  const setStudyBlockCompleted = useUniversityStore((s) => s.setStudyBlockCompleted);
+  const startFocus = useStartFocus();
+  const [viewMode, setViewMode] = useState<ViewMode>('lista');
+  const [addSheetVisible, setAddSheetVisible] = useState(false);
+  const [stepSheet, setStepSheet] = useState<{ visible: boolean; stepId: string | null }>({ visible: false, stepId: null });
+  const [routineSheetVisible, setRoutineSheetVisible] = useState(false);
+  const timelineTopRef = useRef(0);
   const { targetWakeTime, targetBedTime, getTodayLog } = useHealthStore();
   const scrollRef = useRef<ScrollView>(null);
 
@@ -159,13 +173,6 @@ export default function Home() {
   const subjects = useUniversityStore(state => state.subjects);
   const isUniversityInitialized = useUniversityStore(state => state.isInitialized);
   const ensureAcademicCalendar = useUniversityStore(state => state.ensureAcademicCalendar);
-  // Separar clases de bloques de estudio
-  const clasesClases = clasesDelDia.filter(c => c.type === 'clase');
-  const bloquesEstudio = clasesDelDia.filter(c => c.type === 'estudio' || c.type === 'repaso');
-  const totalClasesHoy = clasesClases.length;
-  const totalEstudioHoy = bloquesEstudio.length;
-  const universityStats = useUniversityStats();
-  const proximaClase = useProximaClase();
   const daysUntilExam = useDaysUntilNextEvaluation();
 
   // Inicializar calendario académico si es necesario
@@ -211,59 +218,52 @@ export default function Home() {
 
   const dayBlocks = useMemo(() => blocksForDate(blocks, selectedDateKey), [blocks, selectedDateKey]);
 
-  // Scheduled tasks + habits with reminderTime for selected day
-  const scheduledTasksForDay = useMemo(() => {
-    const items: ScheduledTaskItem[] = [];
-
-    allTasks.forEach((t) => {
-      // Tareas agendadas en una fecha concreta: solo ese día, no cada semana
-      if (t.scheduledTimestamp) {
-        const d = new Date(t.scheduledTimestamp);
-        if (toLocalDateKey(d) === selectedDateKey) {
-          items.push({ ...t, hour: d.getHours() + d.getMinutes() / 60 });
-        }
-        return;
-      }
-
-      // Habits with reminderTime that are active on selectedDay
-      if (t.reminderTime) {
-        let showOnDay = false;
-        if (t.frequency === 'daily') showOnDay = true;
-        else if (t.frequency === 'custom' && t.repeatDays) {
-          showOnDay = t.repeatDays.includes(selectedDay);
-        } else if (t.frequency === 'once') {
-          showOnDay = toLocalDateKey(new Date(t.createdAt)) === selectedDateKey;
-        }
-        const hour = timeToDecimal(t.reminderTime);
-        if (showOnDay && Number.isFinite(hour)) {
-          items.push({ ...t, hour, isHabit: true });
-        }
-      }
-    });
-
-    return items.sort((a, b) => a.hour - b.hour);
-  }, [allTasks, selectedDay, selectedDateKey]);
-
-  const getGreeting = () => {
-    const h = currentTime.getHours();
-    if (h < 12) return '🌅 Buenos días';
-    if (h < 18) return '☀️ Buenas tardes';
-    return '🌙 Buenas noches';
-  };
-
-  const currentHourDecimal = currentTime.getHours() + currentTime.getMinutes() / 60;
   const nowMin = currentTime.getHours() * 60 + currentTime.getMinutes();
   const isToday = selectedDay === todayIndex;
 
-  // Progreso real de hoy (en lugar de un clima inventado)
-  const todayProgress = useMemo(() => {
-    const todays = useTasksStore.getState().getTasksForDate(new Date());
-    return { done: todays.filter((t) => t.completed).length, total: todays.length };
-    // allTasks y todayKeyStr disparan el recálculo
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allTasks, todayKeyStr]);
+  // Agenda del día elegido: compromisos, clases, estudio, pasos y rutinas
+  const agenda = useMemo(
+    () =>
+      buildDayAgenda({
+        dateKey: selectedDateKey,
+        todayKey: todayKeyStr,
+        blocks,
+        subjects,
+        calendar: academicCalendar,
+        studyBlocks,
+        steps,
+        goals,
+        tasks: allTasks,
+        isToday: (ms) => isSameLocalDay(ms, new Date()),
+      }),
+    [selectedDateKey, todayKeyStr, blocks, subjects, academicCalendar, studyBlocks, steps, goals, allTasks]
+  );
+  const progress = useMemo(() => dayProgress(agenda), [agenda]);
+  const now = useMemo(() => pickNow(agenda, nowMin), [agenda, nowMin]);
 
-  // Marcadores de sueño en minutos. Si la hora de dormir es después de
+  // Semana actual (Dom–Sáb) con punto en los días con compromisos
+  const weekDays = useMemo<WeekDay[]>(
+    () =>
+      DAYS.map((short, idx) => {
+        const key = addDaysToKey(todayKeyStr, idx - todayIndex);
+        const hasCommitments =
+          blocksForDate(blocks, key).length > 0 ||
+          (idx > 0 && subjects.some((sub) => sub.classSessions.some((c) => DAY_NAMES[idx] === c.day)));
+        return { key, short, long: FULL_DAYS[idx], dayOfMonth: parseDateKey(key).getDate(), isToday: idx === todayIndex, hasCommitments };
+      }),
+    [todayKeyStr, todayIndex, blocks, subjects]
+  );
+
+  const dateLabel = useMemo(() => {
+    const d = parseDateKey(selectedDateKey);
+    return `${FULL_DAYS[selectedDay]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}`;
+  }, [selectedDateKey, selectedDay]);
+  const progressLabel =
+    progress.total === 0
+      ? isToday ? 'Nada por marcar hoy' : 'Nada por marcar'
+      : `${progress.done} de ${progress.total} listos${isToday ? ' hoy' : ''}`;
+
+    // Marcadores de sueño en minutos. Si la hora de dormir es después de
   // medianoche (≤ despertar), se marca al final del día.
   const wakeMin = Number.isFinite(wakeHour) ? hoursToMinutes(wakeHour) : NaN;
   const bedMin = !Number.isFinite(bedHour)
@@ -295,15 +295,16 @@ export default function Home() {
         endMin: hoursToMinutes(clase.endHour),
       })
     );
-    scheduledTasksForDay.forEach((task) =>
+    agenda.forEach((item) => {
+      if ((item.kind !== 'step' && item.kind !== 'routine') || item.startMin === null) return;
       base.push({
         kind: 'task',
-        key: `t-${task.id}`,
-        task,
-        startMin: hoursToMinutes(task.hour),
-        endMin: hoursToMinutes(task.hour) + MIN_ITEM_MINUTES,
-      })
-    );
+        key: `t-${item.key}`,
+        item,
+        startMin: item.startMin,
+        endMin: Math.max(item.endMin ?? item.startMin + MIN_ITEM_MINUTES, item.startMin + MIN_ITEM_MINUTES),
+      });
+    });
     const valid = base.filter(
       (i) => Number.isFinite(i.startMin) && Number.isFinite(i.endMin) && i.endMin > i.startMin
     );
@@ -335,77 +336,21 @@ export default function Home() {
     });
 
     return { range, hours: gridHours(range), placed: layoutTimeline(all, range), busyHours };
-  }, [dayBlocks, clasesDelDia, scheduledTasksForDay, wakeMin, bedMin, nowMarker, colors.brand.primary]);
+  }, [dayBlocks, clasesDelDia, agenda, wakeMin, bedMin, nowMarker, colors.brand.primary]);
 
-  // Auto-scroll al momento actual
+  // Vista "Por horas": llevar la hora actual a la vista (debajo de Ahora mismo)
   useEffect(() => {
-    if (selectedDay !== todayIndex) return;
+    if (viewMode !== 'horas' || selectedDay !== todayIndex) return;
     const d = new Date();
     const y = minuteToY(d.getHours() * 60 + d.getMinutes(), timeline.range);
-    const t = setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - HOUR_HEIGHT), animated: true }), 400);
+    const t = setTimeout(
+      () => scrollRef.current?.scrollTo({ y: Math.max(0, timelineTopRef.current + y - HOUR_HEIGHT), animated: true }),
+      400
+    );
     return () => clearTimeout(t);
-    // Solo al cambiar de día visible
+    // Solo al cambiar de día visible o de vista
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedDay, todayIndex]);
-
-  const nextBlock = useMemo(() => {
-    // Schedule blocks
-    const todayBlocks = blocksForDate(blocks, todayKeyStr);
-    const nextB = todayBlocks.find((b) => b.startHour > currentHourDecimal);
-
-    // Scheduled tasks + habits as virtual blocks
-    const taskBlocks = allTasks
-      .filter((t) => {
-        if (t.completed) return false;
-        if (t.scheduledTimestamp) {
-          return toLocalDateKey(new Date(t.scheduledTimestamp)) === todayKeyStr;
-        }
-        if (t.reminderTime) {
-          if (t.frequency === 'daily') return true;
-          if (t.frequency === 'custom' && t.repeatDays)
-            return t.repeatDays.includes(todayIndex);
-          if (t.frequency === 'once')
-            return toLocalDateKey(new Date(t.createdAt)) === todayKeyStr;
-        }
-        return false;
-      })
-      .map((t) => {
-        let startHour: number;
-        if (t.scheduledTimestamp) {
-          const d = new Date(t.scheduledTimestamp);
-          startHour = d.getHours() + d.getMinutes() / 60;
-        } else {
-          startHour = t.reminderTime ? timeToDecimal(t.reminderTime) : 8;
-        }
-        const cat = t.category ? CATEGORY_CONFIG[t.category] : null;
-        return {
-          id: t.id,
-          title: `${cat ? cat.icon : '📝'} ${t.title}`,
-          startHour,
-          duration: 0.5,
-          dayIndex: todayIndex,
-          color: cat ? cat.bg : colors.bg.surface2,
-          type: 'other' as const,
-          completed: false,
-        };
-      });
-
-    const all = [...todayBlocks, ...taskBlocks]
-      .filter((b) => Number.isFinite(b.startHour))
-      .sort((a, b) => a.startHour - b.startHour);
-    return all.find((b) => b.startHour > currentHourDecimal);
-  }, [blocks, allTasks, currentHourDecimal, CATEGORY_CONFIG, colors, todayIndex, todayKeyStr]);
-
-  // "A Continuación" - tiempo restante
-  const upNextData = useMemo(() => {
-    if (!nextBlock || !isToday) return null;
-    const minutesLeft = Math.round((nextBlock.startHour - currentHourDecimal) * 60);
-    if (minutesLeft <= 0) return null;
-    const hrs = Math.floor(minutesLeft / 60);
-    const mins = minutesLeft % 60;
-    const timeStr = hrs > 0 ? `${hrs}h ${mins}min` : `${mins} min`;
-    return { block: nextBlock, timeStr, minutesLeft };
-  }, [nextBlock, currentHourDecimal, isToday]);
+  }, [selectedDay, todayIndex, viewMode]);
 
   // Abrir modal para AGREGAR
   const openAddModal = (hour: number) => {
@@ -488,6 +433,66 @@ export default function Home() {
 
   const formatHour = formatHourDecimal;
 
+  // ── Acciones sobre elementos de la agenda ──
+  const handleToggleItem = (item: DayItem) => {
+    switch (item.kind) {
+      case 'block':
+        toggleCompleted(item.id, selectedDateKey);
+        break;
+      case 'study':
+        setStudyBlockCompleted(item.id, !item.done);
+        break;
+      case 'step':
+        toggleStep(item.id);
+        break;
+      case 'routine':
+        if (isToday) toggleTask(item.id);
+        break;
+      default:
+        break;
+    }
+  };
+
+  const handleFocusItem = (item: DayItem) => startFocus(focusTargetFromItem(item));
+
+  const handleOpenItem = (item: DayItem) => {
+    switch (item.kind) {
+      case 'block': {
+        const block = blocks.find((b) => b.id === item.id);
+        if (block) openEditModal(block);
+        break;
+      }
+      case 'class':
+      case 'study':
+        navigation.navigate('UniversitySchedule');
+        break;
+      case 'step':
+        setStepSheet({ visible: true, stepId: item.id });
+        break;
+      case 'routine':
+        navigation.navigate('HabitosTab');
+        break;
+    }
+  };
+
+  const handleAddChoice = (choice: AddChoice) => {
+    setAddSheetVisible(false);
+    // iOS no muestra un modal que se abre mientras otro se está cerrando
+    setTimeout(() => {
+      if (choice === 'paso') setStepSheet({ visible: true, stepId: null });
+      else if (choice === 'rutina') setRoutineSheetVisible(true);
+      else {
+        // Compromiso: a la próxima media hora si es hoy, o a las 9:00
+        const next = isToday ? Math.min(23.5, Math.ceil((nowMin + 1) / 30) / 2) : 9;
+        openAddModal(next);
+      }
+    }, 300);
+  };
+
+  const nowItem = now.mode === 'calm' ? null : now.item;
+  const editingStep = stepSheet.stepId ? steps.find((st) => st.id === stepSheet.stepId) ?? null : null;
+  const hasUniversity = subjects.length > 0;
+
   const formatCurrentTime = () => {
     return `${currentTime.getHours().toString().padStart(2, '0')}:${currentTime.getMinutes().toString().padStart(2, '0')}`;
   };
@@ -500,207 +505,73 @@ export default function Home() {
 
   return (
     <View style={styles.container}>
-      {/* Header Unificado - Universidad + Agenda */}
-      <View style={[styles.header, { paddingHorizontal: rs(16, W), paddingTop: insets.top + 8 }]}>
-        <View style={styles.headerTopRow}>
-          <View style={{ flex: 1, marginRight: 8 }}>
-            <Text style={styles.greeting} numberOfLines={1}>
-              {getGreeting()}
-              {todayProgress.total > 0 ? ` · ✅ ${todayProgress.done}/${todayProgress.total} hoy` : ''}
-            </Text>
-            <Text style={[styles.headerTitle, { fontSize: isSmallScreen ? 20 : 24 }]} numberOfLines={1}>
-              Mi Día
-            </Text>
-          </View>
-          <View style={[styles.headerRight, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-            <View style={[styles.clockBadge, isSmallScreen && styles.clockBadgeSmall]}>
-              <Text style={[styles.clockText, { fontSize: isSmallScreen ? 16 : 20 }]}>{formatCurrentTime()}</Text>
-            </View>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('YoTab')}
-              accessibilityRole="button"
-              accessibilityLabel="Abrir Yo: perfil y ajustes"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg.surface2 }}
-            >
-              <Text style={{ fontSize: 20 }}>👤</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
-        
-        {/* Quick Stats Row */}
-        <View style={styles.quickStatsRow}>
-          <Text style={[styles.headerDate, { fontSize: 13, flex: 1 }]} numberOfLines={1}>
-            {currentTime.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short' })}
-          </Text>
-        </View>
+      <TodayHeader
+        dateLabel={dateLabel}
+        progressLabel={progressLabel}
+        onFocus={isToday && nowItem ? () => handleFocusItem(nowItem) : undefined}
+        focusLabel={nowItem ? `${ACTIONS.focus} en ${nowItem.title}` : undefined}
+        onProfile={() => navigation.navigate('YoTab')}
+      />
+      <WeekStrip
+        days={weekDays}
+        selectedKey={selectedDateKey}
+        onSelect={(key) => setSelectedDay(weekDays.findIndex((d) => d.key === key))}
+      />
 
-        {/* Alerta de exámenes próximos */}
-        {daysUntilExam > 0 && daysUntilExam <= 14 && (
-          <TouchableOpacity 
-            onPress={() => navigation.navigate('UniversitySchedule')}
-            style={[
-              styles.examAlertBanner, 
-              { 
-                backgroundColor: colors.bg.surface1,
-                borderColor: daysUntilExam <= 7 ? colors.danger.DEFAULT : colors.warning.DEFAULT,
-              }
-            ]}
-          >
-            <Text style={styles.examAlertIcon}>{daysUntilExam <= 7 ? '🚨' : '⚠️'}</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.examAlertTitle, { color: daysUntilExam <= 7 ? colors.danger.text : colors.warning.text }]}>
-                {daysUntilExam <= 7 ? '¡Exámenes esta semana!' : 'Exámenes próximos'}
-              </Text>
-              <Text style={[styles.examAlertSubtitle, { color: daysUntilExam <= 7 ? colors.danger.text : colors.warning.text }]}>
-                En {daysUntilExam} día{daysUntilExam > 1 ? 's' : ''} · Toca para ver detalles
-              </Text>
-            </View>
-            <Text style={styles.examAlertArrow}>→</Text>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Selector de días con indicador de clases */}
-      <View style={styles.daySelector}>
-        {DAYS.map((day, idx) => {
-          const isSelected = idx === selectedDay;
-          const isDayToday = idx === todayIndex;
-          // Contar clases de este día
-          const dayNames = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
-          const clasesEnDia = subjects.reduce((count, s) => {
-            return count + s.classSessions.filter(cs => 
-              cs.day.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '') === dayNames[idx]
-            ).length;
-          }, 0);
-          
-          return (
-            <TouchableOpacity
-              key={day}
-              onPress={() => setSelectedDay(idx)}
-              style={[
-                styles.dayButton,
-                isSelected && styles.dayButtonSelected,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.dayText,
-                  { fontSize: 12 },
-                  isSelected && styles.dayTextSelected,
-                ]}
-              >
-                {day}
-              </Text>
-              <View style={styles.dayIndicators}>
-                {isDayToday && <View style={styles.todayDot} />}
-                {clasesEnDia > 0 && !isSelected && (
-                  <View style={styles.claseDot} />
-                )}
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      {/* Día seleccionado + resumen */}
-      <View style={[styles.dayHeaderRow, { paddingHorizontal: rs(16, W) }]}>
-        <Text style={[styles.dayFullName, { fontSize: 14 }]}>{FULL_DAYS[selectedDay]}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {totalClasesHoy > 0 && (
-            <Text style={styles.dayClasesSummary}>
-              🎓 {totalClasesHoy}
-            </Text>
-          )}
-          {totalEstudioHoy > 0 && (
-            <Text style={[styles.dayClasesSummary, { color: colors.brand.primary }]}>
-              📖 {totalEstudioHoy}
-            </Text>
-          )}
-          {/* Botón para ir a Universidad */}
-          <TouchableOpacity 
-            onPress={() => navigation.navigate('UniversitySchedule')}
-            style={styles.goToUniversityBtn}
-          >
-            <Text style={styles.goToUniversityText}>Ver horario →</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Banner de Clase Activa o Próxima (solo para hoy) */}
-      {isToday && proximaClase && (
-        <TouchableOpacity 
-          onPress={() => navigation.navigate('UniversitySchedule')}
-          style={[
-            styles.claseActivaBanner,
-            { 
-              backgroundColor: proximaClase.color + '18',
-              borderLeftColor: proximaClase.color,
-            }
-          ]}
-        >
-          <View style={[styles.claseActivaIconWrap, { backgroundColor: proximaClase.color + '25' }]}>
-            <Text style={styles.claseActivaIcon}>
-              {proximaClase.isActive ? '📚' : proximaClase.type === 'estudio' ? '📖' : '🎓'}
-            </Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            {proximaClase.isActive ? (
-              <>
-                <View style={styles.claseActivaLiveRow}>
-                  <View style={[styles.liveDot, { backgroundColor: proximaClase.color }]} />
-                  <Text style={[styles.claseActivaLabel, { color: proximaClase.color }]}>EN CURSO</Text>
-                </View>
-                <Text style={[styles.claseActivaTitle, { color: proximaClase.color }]} numberOfLines={1}>
-                  {proximaClase.subjectName}
-                </Text>
-                <Text style={styles.claseActivaDetail}>
-                  {proximaClase.subjectCode} · {proximaClase.startTime} - {proximaClase.endTime}
-                </Text>
-              </>
-            ) : (
-              <>
-                <Text style={styles.claseActivaNextLabel}>SIGUIENTE</Text>
-                <Text style={[styles.claseActivaTitle, { color: proximaClase.color }]} numberOfLines={1}>
-                  {proximaClase.subjectName}
-                </Text>
-                <Text style={styles.claseActivaDetail}>
-                  {proximaClase.type === 'clase' ? 'Clase' : 'Estudio'} · Inicia a las {proximaClase.startTime}
-                </Text>
-              </>
-            )}
-          </View>
-          {proximaClase.location && (
-            <Text style={styles.claseActivaLocation}>📍 {proximaClase.location}</Text>
-          )}
-        </TouchableOpacity>
-      )}
-
-      {/* CTA para agregar materias (cuando no hay ninguna) */}
-      {subjects.length === 0 && (
-        <TouchableOpacity 
-          onPress={() => navigation.navigate('UniversitySchedule')}
-          style={styles.emptyUniversityCTA}
-        >
-          <Text style={styles.emptyUniversityIcon}>🎓</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.emptyUniversityTitle}>Configura tu Universidad</Text>
-            <Text style={styles.emptyUniversitySubtitle}>
-              Agrega tus materias y horarios para verlos aquí
-            </Text>
-          </View>
-          <Text style={styles.emptyUniversityArrow}>→</Text>
-        </TouchableOpacity>
-      )}
-
-      {/* Timeline */}
       <View style={{ flex: 1 }} {...panResponder.panHandlers}>
         <ScrollView
           ref={scrollRef}
           style={styles.timeline}
+          contentContainerStyle={styles.dayContent}
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.timelineCanvas}>
+          {/* Aviso de exámenes (≤ 14 días) */}
+          {daysUntilExam > 0 && daysUntilExam <= 14 && (
+            <Pressable
+              onPress={() => navigation.navigate('UniversitySchedule')}
+              accessibilityRole="button"
+              accessibilityLabel={`Exámenes en ${daysUntilExam} día${daysUntilExam > 1 ? 's' : ''}. Abrir Universidad`}
+              style={[styles.examRow, { borderColor: daysUntilExam <= 7 ? colors.danger.DEFAULT : colors.warning.DEFAULT }]}
+            >
+              <Ionicons name={UI_ICONS.alert} size={20} color={daysUntilExam <= 7 ? colors.danger.text : colors.warning.text} />
+              <Text style={[styles.examRowText, { color: daysUntilExam <= 7 ? colors.danger.text : colors.warning.text }]} numberOfLines={2}>
+                {daysUntilExam <= 7 ? 'Exámenes esta semana' : 'Exámenes próximos'} · en {daysUntilExam} día{daysUntilExam > 1 ? 's' : ''}
+              </Text>
+              <Ionicons name={UI_ICONS.next} size={18} color={colors.text.tertiary} />
+            </Pressable>
+          )}
+
+          {/* Ahora mismo (solo hoy) */}
+          {isToday && (
+            <NowCard pick={now} onFocus={handleFocusItem} onDone={handleToggleItem} onOpen={handleOpenItem} />
+          )}
+
+          <SegmentedControl<ViewMode>
+            options={[
+              { value: 'lista', label: 'Lista' },
+              { value: 'horas', label: 'Por horas' },
+            ]}
+            value={viewMode}
+            onChange={setViewMode}
+            accessibilityLabel="Cómo ver el día"
+          />
+
+          {viewMode === 'lista' ? (
+            <DayList
+              items={agenda}
+              onToggle={handleToggleItem}
+              onFocus={handleFocusItem}
+              onOpen={handleOpenItem}
+              onSetupUniversity={hasUniversity ? undefined : () => navigation.navigate('UniversitySchedule')}
+              canFocus={isToday}
+            />
+          ) : (
+          <View
+            style={styles.timelineCanvas}
+            onLayout={(e) => {
+              timelineTopRef.current = e.nativeEvent.layout.y;
+            }}
+          >
           {/* Cuadrícula: una fila por hora. Tocar la mitad superior → :00, la inferior → :30 */}
           {timeline.hours.map((hour) => {
             const busy = timeline.busyHours.has(hour);
@@ -905,13 +776,12 @@ export default function Home() {
               }
 
               if (it.kind === 'task') {
-                const task = it.task;
-                const isHabit = !!task.isHabit;
-                const cat = task.category ? CATEGORY_CONFIG[task.category] : null;
-                const pri = TASK_PRIORITY[task.priority];
-                const borderColor = isHabit && cat ? cat.color : pri.color;
-                const isDone = task.completed;
-                const subtitle = isHabit ? `Hábito · ${cat ? cat.label : ''}` : `Tarea · ${pri.label}`;
+                const item = it.item;
+                const cat = item.category ? CATEGORY_CONFIG[item.category] : null;
+                const borderColor = cat ? cat.color : colors.brand.primary;
+                const isDone = item.done;
+                const subtitle = item.goalTitle ? `${CONCEPTS.meta.singular}: ${item.goalTitle}` : cat ? `${KIND_LABEL[item.kind]} · ${cat.label}` : KIND_LABEL[item.kind];
+                const at = item.startMin !== null ? minToHHmm(item.startMin) : '';
                 return (
                   <View key={it.key} style={slot}>
                     <View
@@ -922,30 +792,41 @@ export default function Home() {
                         isDone && { backgroundColor: colors.success.soft },
                       ]}
                     >
-                      {!narrow && <Text style={{ fontSize: 14 }}>{isHabit && cat ? cat.icon : '📝'}</Text>}
-                      <View style={{ flex: 1 }}>
+                      {!narrow && <Ionicons name={itemIcon(item)} size={16} color={colors.text.secondary} />}
+                      <Pressable
+                        style={{ flex: 1 }}
+                        onPress={() => handleOpenItem(item)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${item.title}, ${subtitle}, ${at}${isDone ? ', hecho' : ''}`}
+                      >
                         <Text
                           style={[styles.scheduledTaskTitle, isDone && styles.scheduledTaskTitleDone]}
                           numberOfLines={titleLines}
                         >
-                          {compact ? `${formatHour(task.hour)} · ${task.title}` : task.title}
+                          {compact ? `${at} · ${item.title}` : item.title}
                         </Text>
                         {!compact && (
                           <Text style={styles.scheduledTaskSub} numberOfLines={1}>
-                            {isDone ? '✔ Completado' : `${subtitle} · ⏰ ${formatHour(task.hour)}`}
+                            {isDone ? 'Hecho' : `${subtitle} · ${at}`}
                           </Text>
                         )}
-                      </View>
-                      <TouchableOpacity
-                        onPress={() => toggleTask(task.id)}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                        style={styles.checkButton}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: isDone }}
-                        accessibilityLabel={`Marcar ${task.title} como hecho`}
-                      >
-                        <Text style={styles.checkIcon}>{isDone ? '✅' : '⬜'}</Text>
-                      </TouchableOpacity>
+                      </Pressable>
+                      {item.completable && (
+                        <Pressable
+                          onPress={() => handleToggleItem(item)}
+                          hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                          style={styles.checkButton}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: isDone }}
+                          accessibilityLabel={`Marcar ${item.title} como hecho`}
+                        >
+                          <Ionicons
+                            name={isDone ? UI_ICONS.doneCircle : UI_ICONS.pending}
+                            size={22}
+                            color={isDone ? colors.success.DEFAULT : colors.text.tertiary}
+                          />
+                        </Pressable>
+                      )}
                     </View>
                   </View>
                 );
@@ -1026,29 +907,44 @@ export default function Home() {
               <Text style={styles.nowTimeLabel}>{formatCurrentTime()}</Text>
             </View>
           )}
-          <View style={{ height: 80 }} />
         </View>
-      </ScrollView>
+          )}
+        </ScrollView>
       </View>
 
-      {/* Widget "A Continuación" */}
-      {upNextData && (
-        <View style={styles.upNextWidget}>
-          <View style={styles.upNextLeft}>
-            <Text style={styles.upNextLabel}>A CONTINUACIÓN</Text>
-            <Text style={styles.upNextName} numberOfLines={1}>{upNextData.block.title}</Text>
-            <Text style={styles.upNextTime}>
-              {formatHour(upNextData.block.startHour)} → {formatHour(upNextData.block.startHour + upNextData.block.duration)}
-            </Text>
-          </View>
-          <View style={styles.upNextRight}>
-            <Text style={styles.upNextCountdown}>{upNextData.timeStr}</Text>
-            <Text style={styles.upNextCountdownLabel}>
-              {upNextData.minutesLeft <= 15 ? '🔴 ¡Ya casi!' : upNextData.minutesLeft <= 60 ? '🟡 Pronto' : '🟢 Relax'}
-            </Text>
-          </View>
-        </View>
-      )}
+      {/* Botón único: agregar a este día */}
+      <Pressable
+        onPress={() => setAddSheetVisible(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Agregar a ${isToday ? 'hoy' : dateLabel}`}
+        style={({ pressed }) => [styles.fab, { opacity: pressed ? 0.9 : 1 }]}
+      >
+        <Ionicons name={UI_ICONS.add} size={24} color={colors.on.brand} />
+        <Text style={styles.fabText}>{isToday ? 'Agregar a hoy' : 'Agregar'}</Text>
+      </Pressable>
+
+      <AddSheet
+        visible={addSheetVisible}
+        dateLabel={isToday ? 'hoy' : dateLabel}
+        onClose={() => setAddSheetVisible(false)}
+        onChoose={handleAddChoice}
+      />
+      <StepSheet
+        visible={stepSheet.visible}
+        onClose={() => setStepSheet({ visible: false, stepId: null })}
+        dateKey={selectedDateKey}
+        dateLabel={isToday ? 'hoy' : dateLabel}
+        step={editingStep}
+        timeHint={minToHHmm(Math.ceil(nowMin / 30) * 30)}
+      />
+      <RoutineSheet
+        visible={routineSheetVisible}
+        onClose={() => setRoutineSheetVisible(false)}
+        onCustom={() => {
+          setRoutineSheetVisible(false);
+          navigation.navigate('HabitosTab');
+        }}
+      />
 
       {/* Modal para agregar/editar bloque */}
       <Modal
@@ -1357,182 +1253,51 @@ const makeStyles = (colors: ColorPalette) =>
     flex: 1,
     backgroundColor: colors.bg.base,
   },
-  header: {
-    backgroundColor: colors.header.brandBg,
-    paddingBottom: 16,
-    paddingHorizontal: 20,
-  },
-  headerTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-  },
-  greeting: {
-    fontSize: 14,
-    color: colors.header.onBrandBg,
-    marginBottom: 2,
-  },
-  headerTitle: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: colors.header.onBrandBg,
-  },
-  clockBadge: {
-    backgroundColor: colors.header.onBrandBg + '26',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    marginTop: 4,
-  },
-  // CAMBIO 3: Estilo para pantallas pequeñas
-  clockBadgeSmall: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  clockText: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: colors.header.onBrandBg,
-    fontVariant: ['tabular-nums'],
-  },
-  headerDate: {
-    fontSize: 13,
-    color: colors.header.onBrandBg,
-    textTransform: 'capitalize',
-  },
-  // Header unificado - nuevos estilos
-  headerRight: {
-    alignItems: 'flex-end',
-  },
-  quickStatsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  quickStatsBadges: {
-    flexDirection: 'row',
-    gap: 6,
-  },
-  statBadge: {
-    backgroundColor: colors.header.onBrandBg + '26',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  statBadgeSecondary: {
-    backgroundColor: colors.header.onBrandBg + '1F',
-  },
-  statBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.header.onBrandBg,
-  },
-  nextClassCard: {
-    backgroundColor: colors.brand.primarySoft,
-    marginHorizontal: 16,
-    marginTop: -8,
-    borderRadius: 12,
-    padding: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.brand.primary,
-    elevation: 2,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-  },
-  nextClassLabel: {
-    fontSize: 12,
-    color: colors.brand.primary,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  nextClassName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text.primary,
-    marginTop: 2,
-  },
-  nextClassTime: {
-    fontSize: 13,
-    color: colors.brand.primary,
-    marginTop: 2,
-  },
-  daySelector: {
-    flexDirection: 'row',
-    paddingHorizontal: 6,
-    paddingVertical: 10,
-    backgroundColor: colors.bg.surface1,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border.default,
-  },
-  // CAMBIO 3: flex: 1 para distribución uniforme
-  dayButton: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    marginHorizontal: 2,
-    borderRadius: 10,
-  },
-  dayButtonSelected: {
-    backgroundColor: colors.brand.primary,
-  },
-  dayText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text.secondary,
-  },
-  dayTextSelected: {
-    color: colors.on.brand,
-  },
-  todayDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.warning.DEFAULT,
-  },
-  // Indicadores de día (hoy + clases)
-  dayIndicators: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 3,
-    gap: 3,
-    height: 6,
-  },
-  claseDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.brand.primary,
-  },
-  // Header row con día + resumen
-  dayHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    paddingBottom: 6,
-  },
-  dayClasesSummary: {
-    fontSize: 12,
-    color: colors.brand.primary,
-    fontWeight: '600',
-    backgroundColor: colors.brand.primarySoft,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  dayFullName: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text.primary,
-    textTransform: 'capitalize',
-  },
   timeline: {
     flex: 1,
+  },
+  dayContent: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 112,
+    gap: 16,
+  },
+  examRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
     paddingHorizontal: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    backgroundColor: colors.bg.surface1,
+  },
+  examRowText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  fab: {
+    position: 'absolute',
+    right: 16,
+    bottom: 16,
+    minHeight: 56,
+    paddingHorizontal: 20,
+    borderRadius: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.brand.primary,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  fabText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.on.brand,
   },
   // Línea roja del ahora
   nowLine: {
@@ -1621,19 +1386,6 @@ const makeStyles = (colors: ColorPalette) =>
     flexDirection: 'row',
     alignItems: 'center',
   },
-  blockHourLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text.primary,
-    width: 44,
-    opacity: 0.7,
-  },
-  blockContent: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
   blockIcon: {
     fontSize: 16,
   },
@@ -1653,11 +1405,6 @@ const makeStyles = (colors: ColorPalette) =>
     fontSize: 12,
     color: colors.text.secondary,
     marginTop: 1,
-  },
-  blockDuration: {
-    fontSize: 12,
-    color: colors.text.secondary,
-    fontWeight: '500',
   },
   blockFooter: {
     flexDirection: 'row',
@@ -1685,13 +1432,6 @@ const makeStyles = (colors: ColorPalette) =>
     borderRadius: 6,
     overflow: 'hidden',
   },
-  blockHint: {
-    fontSize: 12,
-    color: colors.text.secondary,
-    textAlign: 'right',
-    opacity: 0.6,
-    flex: 1,
-  },
   checkButton: {
     marginLeft: 4,
     padding: 2,
@@ -1705,16 +1445,12 @@ const makeStyles = (colors: ColorPalette) =>
     fontWeight: '700',
     color: colors.text.secondary,
   },
-  checkButtonDone: {
-    opacity: 1,
-  },
   checkIcon: {
     fontSize: 20,
   },
   // Lienzo de la línea de tiempo: las filas marcan la hora en su borde superior
   timelineCanvas: {
     position: 'relative',
-    marginTop: 12,
   },
   timelineItemsLayer: {
     position: 'absolute',
@@ -1901,19 +1637,6 @@ const makeStyles = (colors: ColorPalette) =>
     fontWeight: '900',
     color: colors.text.primary,
   },
-  // Prep suggestion blocks
-  blockPrep: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    height: HOUR_HEIGHT,
-    paddingHorizontal: 4,
-  },
-  prepHourLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.brand.primary,
-    width: 44,
-  },
   prepCard: {
     flex: 1,
     flexDirection: 'row',
@@ -1943,56 +1666,6 @@ const makeStyles = (colors: ColorPalette) =>
     fontSize: 20,
     fontWeight: '700',
     color: colors.brand.primary,
-  },
-  // Up Next widget
-  upNextWidget: {
-    flexDirection: 'row',
-    backgroundColor: colors.bg.surface3,
-    marginHorizontal: 12,
-    borderRadius: 16,
-    padding: 14,
-    alignItems: 'center',
-    marginBottom: 4,
-    elevation: 6,
-    shadowColor: colors.shadow,
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.25,
-    shadowRadius: 4,
-  },
-  upNextLeft: {
-    flex: 1,
-  },
-  upNextLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.text.tertiary,
-    letterSpacing: 1,
-  },
-  upNextName: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.text.primary,
-    marginTop: 2,
-  },
-  upNextTime: {
-    fontSize: 12,
-    color: colors.text.tertiary,
-    marginTop: 2,
-  },
-  upNextRight: {
-    alignItems: 'flex-end',
-    marginLeft: 12,
-  },
-  upNextCountdown: {
-    fontSize: 20,
-    fontWeight: '900',
-    color: colors.info.text,
-    fontVariant: ['tabular-nums'],
-  },
-  upNextCountdownLabel: {
-    fontSize: 12,
-    color: colors.text.tertiary,
-    marginTop: 2,
   },
   durationPreview: {
     fontSize: 13,
@@ -2045,14 +1718,6 @@ const makeStyles = (colors: ColorPalette) =>
     fontWeight: '700',
     color: colors.on.brand,
   },
-  // Scheduled task in timeline
-  scheduledTaskBlock: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 64,
-    paddingHorizontal: 4,
-    paddingVertical: 4,
-  },
   scheduledTaskCard: {
     flex: 1,
     flexDirection: 'row',
@@ -2084,11 +1749,6 @@ const makeStyles = (colors: ColorPalette) =>
     color: colors.text.secondary,
     marginTop: 2,
   },
-  scheduledTaskPriBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
 
   // --- Notes / Post-its ---
   notesPreview: {
@@ -2101,10 +1761,6 @@ const makeStyles = (colors: ColorPalette) =>
     gap: 6,
     borderWidth: 1,
     borderColor: 'rgba(0,0,0,0.06)',
-  },
-  notesPreviewIcon: {
-    fontSize: 12,
-    marginTop: 1,
   },
   notePreviewRow: {
     flexDirection: 'row',
@@ -2126,27 +1782,6 @@ const makeStyles = (colors: ColorPalette) =>
     color: colors.text.secondary,
     fontStyle: 'italic',
     marginTop: 2,
-  },
-  notePreviewCount: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.brand.primary,
-    backgroundColor: colors.brand.primarySoft,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-  addNoteBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    backgroundColor: 'rgba(79,70,229,0.08)',
-  },
-  addNoteBtnText: {
-    fontSize: 12,
-    color: colors.brand.primary,
-    fontWeight: '600',
   },
 
   // Notes modal
@@ -2280,20 +1915,6 @@ const makeStyles = (colors: ColorPalette) =>
     color: colors.text.secondary,
     marginTop: 1,
   },
-  claseTypeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  claseTypeBadgeText: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'capitalize',
-  },
-  claseTimeRange: {
-    fontSize: 12,
-    color: colors.text.secondary,
-  },
   claseProfessor: {
     fontSize: 12,
     color: colors.text.secondary,
@@ -2311,140 +1932,7 @@ const makeStyles = (colors: ColorPalette) =>
   // Estilos para funcionalidades de Universidad integradas
   // ═══════════════════════════════════════════════════════════════
   
-  // Alerta de exámenes próximos
-  examAlertBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginTop: 10,
-    borderWidth: 1,
-    gap: 10,
-  },
-  examAlertIcon: {
-    fontSize: 24,
-  },
-  examAlertTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  examAlertSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  examAlertArrow: {
-    fontSize: 18,
-    color: colors.text.secondary,
-  },
 
-  // Banner de clase activa/próxima
-  claseActivaBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    borderLeftWidth: 4,
-    gap: 12,
-  },
-  claseActivaIconWrap: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  claseActivaIcon: {
-    fontSize: 22,
-  },
-  claseActivaLiveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 2,
-  },
-  liveDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.success.DEFAULT,
-  },
-  claseActivaLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  claseActivaNextLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.brand.primary,
-    letterSpacing: 0.5,
-    marginBottom: 2,
-  },
-  claseActivaTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
-  claseActivaDetail: {
-    fontSize: 12,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  claseActivaLocation: {
-    fontSize: 12,
-    color: colors.text.secondary,
-    backgroundColor: 'rgba(255,255,255,0.6)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
 
-  // Botón ir a Universidad
-  goToUniversityBtn: {
-    backgroundColor: colors.brand.primarySoft,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  goToUniversityText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.brand.primary,
-  },
 
-  // CTA estado vacío de universidad
-  emptyUniversityCTA: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.brand.primarySoft,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    marginHorizontal: 16,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: colors.border.default,
-    borderStyle: 'dashed',
-    gap: 12,
-  },
-  emptyUniversityIcon: {
-    fontSize: 28,
-  },
-  emptyUniversityTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.brand.primary,
-  },
-  emptyUniversitySubtitle: {
-    fontSize: 12,
-    color: colors.text.secondary,
-    marginTop: 2,
-  },
-  emptyUniversityArrow: {
-    fontSize: 18,
-    color: colors.brand.primary,
-  },
 });

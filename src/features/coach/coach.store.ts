@@ -7,6 +7,7 @@ import { useScheduleStore, SCHEDULE_COLORS } from '@/store/schedule.store';
 import { newId } from '@/shared/utils/id';
 import { todayKey, type DateKey } from '@/shared/utils/date';
 import { nextDateForDayIndex } from '@/features/home/commitments';
+import { useGoalsStore } from '@/features/goals/goals.store';
 
 // --- Types ---
 /** Qué creó la acción, para "Ver en Hoy" y "Deshacer" (fase 5) */
@@ -58,6 +59,18 @@ const executeToolCall = (toolCall: ToolCall): ActionResult => {
     switch (toolCall.name) {
       case 'add_habit': {
         const { title, category, frequency, reminderTime } = toolCall.args;
+        // "Una sola vez" ya no es una rutina: es un paso suelto para hoy
+        if (frequency === 'once') {
+          const date = todayKey();
+          const stepId = useGoalsStore.getState().addStep({
+            title: title || 'Nuevo paso',
+            scheduledDate: date,
+            scheduledTime: typeof reminderTime === 'string' ? reminderTime : null,
+          });
+          return stepId
+            ? { tool: 'add_habit', label: `Paso "${title}" agregado a hoy`, success: true, entityType: 'paso', entityId: stepId, date }
+            : { tool: 'add_habit', label: 'Error: el paso necesita un título', success: false };
+        }
         const entityId = useTasksStore.getState().addTask({
           title: title || 'Nuevo hábito',
           category: category || 'carrera',

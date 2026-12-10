@@ -59,7 +59,7 @@ export const ACTIONS = {
   back: 'Atrás',
   close: 'Cerrar',
   markDone: 'Marcar listo',
-  focus: 'Concentrarme',
+  focus: 'Enfocarme',
   addToToday: 'Poner en Hoy',
   repeatsWeekly: 'Se repite cada semana',
 } as const;

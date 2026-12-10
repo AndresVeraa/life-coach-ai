@@ -83,6 +83,8 @@ interface UniversityState {
   updateStudyBlock: (id: string, data: Partial<StudyBlock>) => void;
   deleteStudyBlock: (id: string) => void;
   markBlockCompleted: (blockId: string) => void;
+  /** Marca o desmarca un bloque de estudio (desde Hoy) */
+  setStudyBlockCompleted: (blockId: string, completed: boolean) => void;
   getBlocksForDate: (date: string) => StudyBlock[];
   getBlocksForWeek: (weekStart: string) => StudyBlock[];
   
@@ -556,6 +558,14 @@ export const useUniversityStore = create<UniversityState>()(
       deleteStudyBlock: (id) => {
         set(state => ({
           studyBlocks: state.studyBlocks.filter(b => b.id !== id),
+        }));
+      },
+
+      setStudyBlockCompleted: (blockId, completed) => {
+        set(state => ({
+          studyBlocks: state.studyBlocks.map(block =>
+            block.id === blockId ? { ...block, isCompleted: completed } : block
+          ),
         }));
       },
 

@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { NavigationContainer, DefaultTheme, DarkTheme, Theme } from '@react-navigation/native';
 import { createNativeStackNavigator, NativeStackNavigationOptions } from '@react-navigation/native-stack';
 import { createBottomTabNavigator, BottomTabBarProps } from '@react-navigation/bottom-tabs';
@@ -16,8 +16,11 @@ import { AnalyticsScreen } from '../features/analytics/screens/AnalyticsScreen';
 import { UniversityScheduleScreen } from '../features/agenda/screens/UniversityScheduleScreen';
 import { ProfileScreen } from '../features/auth/screens/ProfileScreen';
 import { YoScreen, YoStackParamList } from '../features/profile/YoScreen';
+import { FocusScreen } from '../features/focus/FocusScreen';
+import type { RootStackParamList } from '../features/focus/focus.types';
+import { startLooseTaskMigration } from '../features/goals/looseTaskMigration';
 
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 const YoStack = createNativeStackNavigator<YoStackParamList>();
 const Tab = createBottomTabNavigator();
 
@@ -138,6 +141,9 @@ export default function AppNavigator() {
   const { colors, isDark } = useTheme();
   const headerOptions = useStackHeaderOptions();
 
+  // Tareas de una sola vez → Pasos sueltos (también las que lleguen después)
+  useEffect(() => startLooseTaskMigration(), []);
+
   // Tema de navegación alineado con los tokens (fondos, cabeceras nativas, bordes)
   const navTheme = useMemo<Theme>(() => {
     const base = isDark ? DarkTheme : DefaultTheme;
@@ -164,6 +170,12 @@ export default function AppNavigator() {
           name="UniversitySchedule"
           component={UniversityScheduleScreen}
           options={{ ...headerOptions, title: 'Universidad' }}
+        />
+        {/* Modo Atención Plena: pantalla completa, sin pestañas */}
+        <Stack.Screen
+          name="Focus"
+          component={FocusScreen}
+          options={{ presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
         />
       </Stack.Navigator>
     </NavigationContainer>

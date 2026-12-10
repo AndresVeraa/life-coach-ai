@@ -59,7 +59,7 @@ export const Button = ({
       style={({ pressed }) => [
         {
           minHeight: size === 'lg' ? 56 : 48,
-          paddingHorizontal: 20,
+          paddingHorizontal: 16,
           paddingVertical: 10,
           borderRadius: radius.lg,
           borderWidth: 1,
