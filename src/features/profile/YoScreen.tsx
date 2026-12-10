@@ -26,8 +26,10 @@ export type YoStackParamList = {
   Health: undefined;
   Analytics: undefined;
   Audit: undefined;
-  UniversitySchedule: undefined;
 };
+
+/** Pantallas de la pila raíz alcanzables desde Yo (navigate sube hasta ella) */
+type RootReachable = { UniversitySchedule: undefined };
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -41,7 +43,7 @@ const initialsOf = (name?: string | null, email?: string | null) => {
  * Pantalla "Yo" (spec UX 4.1): cuenta, bienestar, universidad, apariencia y cierre de sesión.
  */
 export const YoScreen = () => {
-  const navigation = useNavigation<NativeStackNavigationProp<YoStackParamList>>();
+  const navigation = useNavigation<NativeStackNavigationProp<YoStackParamList & RootReachable>>();
   const { colors, typography, mode, setMode } = useTheme();
   const { user, logout, isLoading } = useAuth();
   const insets = useSafeAreaInsets();

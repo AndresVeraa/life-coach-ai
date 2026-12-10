@@ -118,7 +118,6 @@ function YoNavigator() {
       <YoStack.Screen name="Health" component={Health} options={{ title: 'Salud y sueño' }} />
       <YoStack.Screen name="Analytics" component={AnalyticsScreen} options={{ title: 'Analítica' }} />
       <YoStack.Screen name="Audit" component={Audit} options={{ title: 'Auditoría de distracciones' }} />
-      <YoStack.Screen name="UniversitySchedule" component={UniversityScheduleScreen} options={{ title: 'Universidad' }} />
     </YoStack.Navigator>
   );
 }
@@ -160,7 +159,7 @@ export default function AppNavigator() {
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         <Stack.Screen name="Root" component={TabNavigator} />
-        {/* Acceso directo desde "Hoy" (también está dentro de Yo) */}
+        {/* Única pantalla de Universidad: se abre desde Hoy y desde Yo, y "Atrás" vuelve a donde estabas */}
         <Stack.Screen
           name="UniversitySchedule"
           component={UniversityScheduleScreen}
