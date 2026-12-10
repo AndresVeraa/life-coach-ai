@@ -47,9 +47,10 @@ Para Hábitos/Tareas:
 
 Para Bloques de Horario/Clases:
 \`\`\`json
-{"tool":"add_schedule_block","args":{"title":"...","dayIndex":0-6,"startHour":5-23.5,"duration":0.5-4}}
+{"tool":"add_schedule_block","args":{"title":"...","dayIndex":0-6,"startHour":5-23.5,"duration":0.5-4,"repeatsWeekly":false}}
 \`\`\`
 - dayIndex: 0=Domingo, 1=Lunes, 2=Martes, 3=Miércoles, 4=Jueves, 5=Viernes, 6=Sábado
+- Se agenda en la próxima fecha de ese día (hoy incluido). repeatsWeekly: true solo si el usuario dice que se repite cada semana (ej. "todos los lunes").
 
 REGLAS:
 - Si el usuario dice "mañana", calcula el dayIndex correcto basado en que HOY es ${todayLocale} (dayIndex=${todayDayIndex}).

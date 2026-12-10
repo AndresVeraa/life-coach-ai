@@ -22,6 +22,7 @@ import { useUniversityStore } from '@/features/agenda/university.store';
 import { useScheduleStore } from '@/store/schedule.store';
 import { useCoachStore } from '@/features/coach/coach.store';
 import { useAuditStore } from '@/features/audit/audit.store';
+import { useGoalsStore } from '@/features/goals/goals.store';
 import { getConfig } from '@/constants/config';
 
 const TABLE = 'user_state';
@@ -46,6 +47,7 @@ const SYNCED_STORES: { key: string; store: PersistedStore }[] = [
   { key: 'schedule-storage', store: useScheduleStore as unknown as PersistedStore },
   { key: 'coach-chat-v2-storage', store: useCoachStore as unknown as PersistedStore },
   { key: 'audit-analytics-v2-storage', store: useAuditStore as unknown as PersistedStore },
+  { key: 'goals-storage', store: useGoalsStore as unknown as PersistedStore },
 ];
 
 interface SyncMeta {

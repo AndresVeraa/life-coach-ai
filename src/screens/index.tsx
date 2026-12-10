@@ -12,6 +12,7 @@ import {
   Dimensions,
   PanResponder,
   Pressable,
+  Switch,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +28,8 @@ import { useTheme } from '@/theme/ThemeContext';
 import type { ColorPalette } from '@/theme/tokens';
 import { useToday } from '@/shared/hooks/useToday';
 import { addDaysToKey, toLocalDateKey } from '@/shared/utils/date';
+import { blocksForDate, isBlockDoneOn } from '@/features/home/commitments';
+import { ACTIONS } from '@/shared/copy/vocabulary';
 import {
   HOUR_HEIGHT,
   MIN_ITEM_MINUTES,
@@ -108,6 +111,8 @@ export default function Home() {
   const [showEndPicker, setShowEndPicker] = useState(false);
 
   const [formColor, setFormColor] = useState(SCHEDULE_COLORS[0]);
+  // "Se repite cada semana": apagado en compromisos nuevos
+  const [formRepeatsWeekly, setFormRepeatsWeekly] = useState(false);
 
   // Swipe day change via PanResponder
   const swipedRef = useRef(false);
@@ -137,7 +142,7 @@ export default function Home() {
     })
   ).current;
 
-  const { blocks, addBlock, updateBlock, removeBlock, toggleCompleted, addNote, toggleNote, removeNote } = useScheduleStore();
+  const { blocks, addBlock, updateBlock, setRepeatsWeekly, removeBlock, toggleCompleted, addNote, toggleNote, removeNote } = useScheduleStore();
 
   // --- Notes modal state ---
   const [notesBlock, setNotesBlock] = useState<ScheduleBlock | null>(null);
@@ -204,11 +209,7 @@ export default function Home() {
   }, []);
 
 
-  const dayBlocks = useMemo(() => {
-    return blocks
-      .filter((b) => b.dayIndex === selectedDay)
-      .sort((a, b) => a.startHour - b.startHour);
-  }, [blocks, selectedDay]);
+  const dayBlocks = useMemo(() => blocksForDate(blocks, selectedDateKey), [blocks, selectedDateKey]);
 
   // Scheduled tasks + habits with reminderTime for selected day
   const scheduledTasksForDay = useMemo(() => {
@@ -349,9 +350,7 @@ export default function Home() {
 
   const nextBlock = useMemo(() => {
     // Schedule blocks
-    const todayBlocks = blocks
-      .filter((b) => b.dayIndex === todayIndex)
-      .sort((a, b) => a.startHour - b.startHour);
+    const todayBlocks = blocksForDate(blocks, todayKeyStr);
     const nextB = todayBlocks.find((b) => b.startHour > currentHourDecimal);
 
     // Scheduled tasks + habits as virtual blocks
@@ -417,6 +416,7 @@ export default function Home() {
     setFormEndHour(Math.min(24, hour + 1));
     setFormType('class');
     setFormColor(SCHEDULE_COLORS[blocks.length % SCHEDULE_COLORS.length]);
+    setFormRepeatsWeekly(false);
     setShowStartPicker(false);
     setShowEndPicker(false);
     setModalVisible(true);
@@ -431,6 +431,7 @@ export default function Home() {
     setFormEndHour(block.startHour + block.duration);
     setFormType(block.type);
     setFormColor(block.color);
+    setFormRepeatsWeekly(block.repeatsWeekly);
     setShowStartPicker(false);
     setShowEndPicker(false);
     setModalVisible(true);
@@ -456,16 +457,18 @@ export default function Home() {
         type: formType,
         color: formColor,
       });
+      // Al dejar de repetirse queda solo en el día que se está viendo
+      setRepeatsWeekly(editingBlock.id, formRepeatsWeekly, selectedDateKey);
     } else {
       // AGREGAR
       addBlock({
-        dayIndex: selectedDay,
+        date: selectedDateKey,
+        repeatsWeekly: formRepeatsWeekly,
         startHour: formStartHour,
         duration,
         title: formTitle.trim(),
         color: formColor,
         type: formType,
-        completed: false,
       });
     }
     setModalVisible(false);
@@ -741,6 +744,7 @@ export default function Home() {
 
               if (it.kind === 'block') {
                 const block = it.block;
+                const done = isBlockDoneOn(block, selectedDateKey);
                 const range = `${formatHour(block.startHour)} → ${formatHour(block.startHour + block.duration)}`;
                 const isPast = isToday && it.endMin <= nowMin;
                 const notes = block.notes ?? [];
@@ -753,7 +757,7 @@ export default function Home() {
                     onLongPress={() => handleRemoveBlock(block)}
                     activeOpacity={0.8}
                     accessibilityRole="button"
-                    accessibilityLabel={`${block.title}, ${range}${block.completed ? ', cumplido' : ''}. Toca para editar, mantén para eliminar`}
+                    accessibilityLabel={`${block.title}, ${range}${done ? ', cumplido' : ''}. Toca para editar, mantén para eliminar`}
                   >
                     <View
                       style={[
@@ -763,8 +767,8 @@ export default function Home() {
                           paddingVertical: compact ? 4 : 8,
                           paddingHorizontal: narrow ? 8 : 12,
                           // Oscuro: superficie oscura + acento del color; claro: pastel con texto oscuro
-                          backgroundColor: block.completed ? colors.success.soft : isDark ? colors.bg.surface2 : block.color,
-                          borderLeftColor: isDark || block.completed ? block.color : 'rgba(15,23,42,0.18)',
+                          backgroundColor: done ? colors.success.soft : isDark ? colors.bg.surface2 : block.color,
+                          borderLeftColor: isDark || done ? block.color : 'rgba(15,23,42,0.18)',
                         },
                       ]}
                     >
@@ -776,7 +780,7 @@ export default function Home() {
                         )}
                         <View style={{ flex: 1, marginLeft: narrow ? 0 : 6 }}>
                           <Text
-                            style={[styles.blockTitle, (compact || narrow) && styles.blockTitleCompact, block.completed && styles.blockTitleCompleted]}
+                            style={[styles.blockTitle, (compact || narrow) && styles.blockTitleCompact, done && styles.blockTitleCompleted]}
                             numberOfLines={titleLines}
                           >
                             {compact ? `${formatHour(block.startHour)} · ${block.title}` : block.title}
@@ -799,14 +803,14 @@ export default function Home() {
                         </TouchableOpacity>
                         )}
                         <TouchableOpacity
-                          onPress={() => toggleCompleted(block.id)}
+                          onPress={() => toggleCompleted(block.id, selectedDateKey)}
                           style={styles.checkButton}
                           hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }}
                           accessibilityRole="checkbox"
-                          accessibilityState={{ checked: block.completed }}
+                          accessibilityState={{ checked: done }}
                           accessibilityLabel={`Marcar ${block.title} como cumplido`}
                         >
-                          <Text style={styles.checkIcon}>{block.completed ? '✅' : '⬜'}</Text>
+                          <Text style={styles.checkIcon}>{done ? '✅' : '⬜'}</Text>
                         </TouchableOpacity>
                       </View>
 
@@ -826,9 +830,9 @@ export default function Home() {
                         </View>
                       )}
 
-                      {slot.height >= 88 && (block.completed || isPast) && (
+                      {slot.height >= 88 && (done || isPast) && (
                         <View style={styles.blockFooter}>
-                          {block.completed ? (
+                          {done ? (
                             <Text style={styles.completedBadge}>✔ Cumplido</Text>
                           ) : (
                             <Text style={styles.missedBadge}>⚠ Sin completar</Text>
@@ -1118,6 +1122,21 @@ export default function Home() {
                   {formColor === c && <Text style={styles.colorCheck}>✓</Text>}
                 </TouchableOpacity>
               ))}
+            </View>
+
+            {/* Repetición semanal */}
+            <View style={styles.repeatRow}>
+              <Text style={[styles.modalLabel, styles.repeatLabel]} nativeID="repeatWeeklyLabel">
+                {ACTIONS.repeatsWeekly}
+              </Text>
+              <Switch
+                value={formRepeatsWeekly}
+                onValueChange={setFormRepeatsWeekly}
+                accessibilityLabel={ACTIONS.repeatsWeekly}
+                accessibilityLabelledBy="repeatWeeklyLabel"
+                trackColor={{ false: colors.text.tertiary, true: colors.brand.primary }}
+                thumbColor={colors.white}
+              />
             </View>
 
             {/* Hora inicio */}
@@ -1771,6 +1790,18 @@ const makeStyles = (colors: ColorPalette) =>
     fontSize: 16,
     color: colors.text.primary,
     marginBottom: 16,
+  },
+  repeatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    minHeight: 48,
+    marginTop: 8,
+  },
+  repeatLabel: {
+    flex: 1,
+    marginTop: 0,
+    marginBottom: 0,
   },
   modalLabel: {
     fontSize: 13,

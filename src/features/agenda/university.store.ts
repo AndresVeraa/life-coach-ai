@@ -28,6 +28,7 @@ import {
   calculateDurationHours,
 } from '@/types/university.types';
 import { useScheduleStore, ScheduleBlock } from '@/store/schedule.store';
+import { blocksForDate } from '@/features/home/commitments';
 import { useTasksStore, Task } from '@/features/tasks/tasks.store';
 import {
   addDaysToKey,
@@ -374,11 +375,10 @@ export const useUniversityStore = create<UniversityState>()(
         const allTasks = useTasksStore.getState().tasks;
         
         // 3. Agregar bloques del schedule como ocupados
-        for (let i = 0; i < 6; i++) { // Lunes a Sábado (dayIndex 1-6)
+        for (let i = 0; i < 6; i++) { // Lunes a Sábado
           const date = weekDates[i];
-          const dayIndex = i + 1; // schedule.store usa 0=Dom, 1=Lun, etc.
-          
-          const dayBlocks = scheduleBlocks.filter(b => b.dayIndex === dayIndex);
+          // Compromisos de esa fecha: de una vez o que se repiten cada semana
+          const dayBlocks = blocksForDate(scheduleBlocks, date);
           for (const block of dayBlocks) {
             const startMinutes = block.startHour * 60;
             const endMinutes = (block.startHour + block.duration) * 60;

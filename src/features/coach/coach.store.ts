@@ -5,12 +5,21 @@ import { sendMessageToGemini, ToolCall } from '@/services/api/geminiService';
 import { useTasksStore } from '@/features/tasks/tasks.store';
 import { useScheduleStore, SCHEDULE_COLORS } from '@/store/schedule.store';
 import { newId } from '@/shared/utils/id';
+import { todayKey, type DateKey } from '@/shared/utils/date';
+import { nextDateForDayIndex } from '@/features/home/commitments';
 
 // --- Types ---
+/** Qué creó la acción, para "Ver en Hoy" y "Deshacer" (fase 5) */
+export type ActionEntityType = 'rutina' | 'compromiso' | 'meta' | 'paso';
+
 export interface ActionResult {
   tool: string;
   label: string;
   success: boolean;
+  entityType?: ActionEntityType;
+  entityId?: string;
+  /** Día local en que aparece en Hoy, si aplica */
+  date?: DateKey;
 }
 
 export interface CoachMessageItem {
@@ -49,7 +58,7 @@ const executeToolCall = (toolCall: ToolCall): ActionResult => {
     switch (toolCall.name) {
       case 'add_habit': {
         const { title, category, frequency, reminderTime } = toolCall.args;
-        useTasksStore.getState().addTask({
+        const entityId = useTasksStore.getState().addTask({
           title: title || 'Nuevo hábito',
           category: category || 'carrera',
           frequency: frequency || 'daily',
@@ -61,26 +70,34 @@ const executeToolCall = (toolCall: ToolCall): ActionResult => {
           tool: 'add_habit',
           label: `Hábito "${title}" añadido`,
           success: true,
+          entityType: 'rutina',
+          entityId,
         };
       }
 
       case 'add_schedule_block': {
-        const { title, dayIndex, startHour, duration } = toolCall.args;
+        const { title, dayIndex, startHour, duration, repeatsWeekly } = toolCall.args;
         const colorIdx = useScheduleStore.getState().blocks.length % SCHEDULE_COLORS.length;
-        useScheduleStore.getState().addBlock({
+        // "el jueves" → la fecha del próximo jueves (hoy incluido). Compromiso de una
+        // sola vez salvo que el usuario pida que se repita.
+        const date = nextDateForDayIndex(todayKey(), dayIndex ?? new Date().getDay());
+        const entityId = useScheduleStore.getState().addBlock({
           title: title || 'Nuevo bloque',
-          dayIndex: dayIndex ?? new Date().getDay(),
+          date,
+          repeatsWeekly: repeatsWeekly === true,
           startHour: startHour ?? 9,
           duration: duration ?? 1,
           color: SCHEDULE_COLORS[colorIdx],
           type: 'class',
-          completed: false,
         });
         const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
         return {
           tool: 'add_schedule_block',
           label: `"${title}" agendado el ${dias[dayIndex ?? 0]} a las ${Math.floor(startHour)}:${String(Math.round((startHour % 1) * 60)).padStart(2, '0')}`,
           success: true,
+          entityType: 'compromiso',
+          entityId,
+          date,
         };
       }
 

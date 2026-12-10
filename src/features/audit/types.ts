@@ -15,6 +15,9 @@ export interface AuditEntry {
   durationMinutes: number;
   category: string; // Ej: 'Estudio', 'Instagram', 'Ruido'
   note?: string;
+  /** Sesión de enfoque vinculada a una Meta y/o a un Paso (Modo Atención Plena) */
+  goalId?: string | null;
+  stepId?: string | null;
 }
 
 export interface AuditStats {

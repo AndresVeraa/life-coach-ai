@@ -8,6 +8,8 @@ import {
 } from '@/services/notifications/notificationService';
 import { getConfig } from '@/constants/config';
 import { dedupeIds, newId } from '@/shared/utils/id';
+import { toLocalDateKey, todayKey, type DateKey } from '@/shared/utils/date';
+import { isRoutine, setCompletion } from './routines';
 
 export type Priority = 'urgent' | 'medium' | 'normal';
 export type Tag = 'universidad' | 'personal' | 'proyectos';
@@ -27,6 +29,8 @@ export interface Task {
   scheduledTimestamp?: number;
   lastCompletedDate?: number;
   reminderTime?: string;
+  /** Rutinas: días locales (YYYY-MM-DD) en que se cumplió, para rachas */
+  completions?: DateKey[];
 }
 
 export const PRIORITY_CONFIG: Record<
@@ -162,7 +166,8 @@ type AddTaskInput = string | (Partial<Task> & { title: string });
 
 interface TasksState {
   tasks: Task[];
-  addTask: (taskData: AddTaskInput) => void;
+  /** Crea la tarea o rutina y devuelve su id */
+  addTask: (taskData: AddTaskInput) => string;
   updateTask: (id: string, data: Partial<Omit<Task, 'id' | 'createdAt'>>) => void;
   toggleTask: (id: string) => void;
   removeTask: (id: string) => void;
@@ -209,6 +214,7 @@ export const useTasksStore = create<TasksState>()(
         set((state) => ({
           tasks: [newTask, ...state.tasks],
         }));
+        return newTask.id;
       },
 
       updateTask: (id, data) => {
@@ -245,6 +251,7 @@ export const useTasksStore = create<TasksState>()(
               ...t,
               completed: newCompleted,
               lastCompletedDate: newCompleted ? Date.now() : undefined,
+              ...(isRoutine(t) ? { completions: setCompletion(t.completions, todayKey(), newCompleted) } : null),
             };
           }),
         }));
@@ -329,15 +336,8 @@ export const useTasksStore = create<TasksState>()(
     {
       name: 'tasks-v2-storage',
       storage: createJSONStorage(() => AsyncStorage),
-      version: 1,
-      // v0 → v1: IDs con Date.now() podían repetirse (marcar uno marcaba otros)
-      migrate: (persisted, version) => {
-        const state = (persisted ?? {}) as { tasks?: Task[] };
-        if (version < 1 && Array.isArray(state.tasks)) {
-          return { ...state, tasks: dedupeIds(state.tasks).items } as TasksState;
-        }
-        return state as TasksState;
-      },
+      version: 2,
+      migrate: (persisted, version) => migrateTasksState(persisted, version) as TasksState,
       onRehydrateStorage: () => (state) => {
         if (!state || state.tasks.length > 0) return;
 
@@ -402,6 +402,27 @@ export const useTasksStore = create<TasksState>()(
 );
 
 export const useTaskStore = useTasksStore;
+
+/**
+ * Migraciones del store de tareas.
+ * v0 → v1: IDs con Date.now() podían repetirse (marcar uno marcaba otros).
+ * v1 → v2: historial de rutinas. Solo se conoce el último día cumplido, así que
+ * las rachas empiezan desde ahí (no se inventa historial anterior).
+ */
+export function migrateTasksState(persisted: unknown, version: number) {
+  const state = (persisted ?? {}) as { tasks?: Task[] };
+  if (!Array.isArray(state.tasks)) return state;
+  let tasks = state.tasks;
+  if (version < 1) tasks = dedupeIds(tasks).items;
+  if (version < 2) {
+    tasks = tasks.map((t) =>
+      t.completions || !isRoutine(t) || !t.lastCompletedDate
+        ? t
+        : { ...t, completions: [toLocalDateKey(new Date(t.lastCompletedDate))] }
+    );
+  }
+  return { ...state, tasks };
+}
 
 async function scheduleReminderForTask(task: Task): Promise<void> {
   if (!task.reminderTime) return;
