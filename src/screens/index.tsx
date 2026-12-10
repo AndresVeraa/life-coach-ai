@@ -36,9 +36,9 @@ import { TodayHeader } from '@/features/home/components/TodayHeader';
 import { WeekStrip, type WeekDay } from '@/features/home/components/WeekStrip';
 import { NowCard } from '@/features/home/components/NowCard';
 import { DayList } from '@/features/home/components/DayList';
-import { AddSheet, type AddChoice } from '@/features/home/components/AddSheet';
+import { AddSheet } from '@/features/home/components/AddSheet';
 import { StepSheet } from '@/features/home/components/StepSheet';
-import { RoutineSheet } from '@/features/home/components/RoutineSheet';
+import { OpenSessionBanner } from '@/features/focus/OpenSessionBanner';
 import { itemIcon, KIND_LABEL } from '@/features/home/components/itemVisuals';
 import { SegmentedControl, UI_ICONS } from '@/shared/ui';
 import { Ionicons } from '@expo/vector-icons';
@@ -160,7 +160,6 @@ export default function Home() {
   const [viewMode, setViewMode] = useState<ViewMode>('lista');
   const [addSheetVisible, setAddSheetVisible] = useState(false);
   const [stepSheet, setStepSheet] = useState<{ visible: boolean; stepId: string | null }>({ visible: false, stepId: null });
-  const [routineSheetVisible, setRoutineSheetVisible] = useState(false);
   const timelineTopRef = useRef(0);
   const { targetWakeTime, targetBedTime, getTodayLog } = useHealthStore();
   const scrollRef = useRef<ScrollView>(null);
@@ -453,7 +452,7 @@ export default function Home() {
     }
   };
 
-  const handleFocusItem = (item: DayItem) => startFocus(focusTargetFromItem(item));
+  const handleFocusItem = (item: DayItem) => startFocus(focusTargetFromItem(item, selectedDateKey));
 
   const handleOpenItem = (item: DayItem) => {
     switch (item.kind) {
@@ -475,19 +474,8 @@ export default function Home() {
     }
   };
 
-  const handleAddChoice = (choice: AddChoice) => {
-    setAddSheetVisible(false);
-    // iOS no muestra un modal que se abre mientras otro se está cerrando
-    setTimeout(() => {
-      if (choice === 'paso') setStepSheet({ visible: true, stepId: null });
-      else if (choice === 'rutina') setRoutineSheetVisible(true);
-      else {
-        // Compromiso: a la próxima media hora si es hoy, o a las 9:00
-        const next = isToday ? Math.min(23.5, Math.ceil((nowMin + 1) / 30) / 2) : 9;
-        openAddModal(next);
-      }
-    }, 300);
-  };
+  // Hora propuesta en los formularios: la próxima media hora si es hoy (05:00–23:30), o las 09:00
+  const timeHint = isToday ? minToHHmm(Math.min(23.5 * 60, Math.max(5 * 60, Math.ceil((nowMin + 1) / 30) * 30))) : '09:00';
 
   const nowItem = now.mode === 'calm' ? null : now.item;
   const editingStep = stepSheet.stepId ? steps.find((st) => st.id === stepSheet.stepId) ?? null : null;
@@ -540,6 +528,9 @@ export default function Home() {
               <Ionicons name={UI_ICONS.next} size={18} color={colors.text.tertiary} />
             </Pressable>
           )}
+
+          {/* Sesión de enfoque que quedó abierta */}
+          <OpenSessionBanner />
 
           {/* Ahora mismo (solo hoy) */}
           {isToday && (
@@ -925,9 +916,14 @@ export default function Home() {
 
       <AddSheet
         visible={addSheetVisible}
+        dateKey={selectedDateKey}
         dateLabel={isToday ? 'hoy' : dateLabel}
+        timeHint={timeHint}
         onClose={() => setAddSheetVisible(false)}
-        onChoose={handleAddChoice}
+        onCustomRoutine={() => {
+          setAddSheetVisible(false);
+          navigation.navigate('HabitosTab');
+        }}
       />
       <StepSheet
         visible={stepSheet.visible}
@@ -935,15 +931,7 @@ export default function Home() {
         dateKey={selectedDateKey}
         dateLabel={isToday ? 'hoy' : dateLabel}
         step={editingStep}
-        timeHint={minToHHmm(Math.ceil(nowMin / 30) * 30)}
-      />
-      <RoutineSheet
-        visible={routineSheetVisible}
-        onClose={() => setRoutineSheetVisible(false)}
-        onCustom={() => {
-          setRoutineSheetVisible(false);
-          navigation.navigate('HabitosTab');
-        }}
+        timeHint={timeHint}
       />
 
       {/* Modal para agregar/editar bloque */}

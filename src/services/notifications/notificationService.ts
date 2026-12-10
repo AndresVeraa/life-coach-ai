@@ -342,6 +342,41 @@ export const scheduleDailyCoachTip = async (hour = 9, minute = 0): Promise<void>
   }
 };
 
+/** Clave del aviso de fin de la sesión de enfoque en el mapa de notificaciones */
+const FOCUS_END_KEY = 'focus-session-end';
+
+/**
+ * Aviso suave cuando termina el tiempo de una sesión de enfoque mientras la app
+ * está en segundo plano. Reemplaza al anterior; sin permisos no hace nada.
+ */
+export const scheduleFocusEndNotice = async (at: Date, title: string): Promise<void> => {
+  try {
+    await cancelFocusEndNotice();
+    if (at.getTime() <= Date.now()) return;
+    const { status } = await SafeNotifications.getPermissionsAsync();
+    if (status !== 'granted') return;
+    const notificationId = await SafeNotifications.scheduleNotificationAsync({
+      content: {
+        title: 'Tiempo de enfoque cumplido',
+        body: `Terminaste: ${title}. Vuelve para guardar tus minutos.`,
+        data: { type: 'focus_end' },
+        sound: 'default',
+        ...(Platform.OS === 'android' && { channelId: NOTIFICATION_CHANNEL_ID }),
+      },
+      trigger: { type: 'date', date: at },
+    });
+    const map = await getTaskNotificationMap();
+    map[FOCUS_END_KEY] = notificationId;
+    await saveTaskNotificationMap(map);
+  } catch (error) {
+    console.error('[Notifications] Error programando aviso de enfoque:', error);
+  }
+};
+
+export const cancelFocusEndNotice = async (): Promise<void> => {
+  await cancelTaskReminder(FOCUS_END_KEY);
+};
+
 /**
  * Cancelar todas las notificaciones programadas.
  */

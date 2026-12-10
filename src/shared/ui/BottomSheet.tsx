@@ -14,18 +14,20 @@ export interface BottomSheetProps {
   children: ReactNode;
   /** Pie fijo (botones principales), fuera del scroll */
   footer?: ReactNode;
+  /** Muestra "Atrás" junto al título (pasos internos de una misma hoja); el Atrás del sistema también lo usa */
+  onBack?: () => void;
 }
 
 /**
  * Hoja inferior común: velo que cierra al tocarlo, asa, título con botón Cerrar
  * de 48 px, contenido con scroll y pie fijo sobre la zona segura.
  */
-export const BottomSheet = ({ visible, onClose, title, subtitle, children, footer }: BottomSheetProps) => {
+export const BottomSheet = ({ visible, onClose, title, subtitle, children, footer, onBack }: BottomSheetProps) => {
   const { colors, radius, spacing } = useTheme();
   const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onBack ?? onClose} statusBarTranslucent>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, justifyContent: 'flex-end' }}
@@ -50,7 +52,24 @@ export const BottomSheet = ({ visible, onClose, title, subtitle, children, foote
             <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: colors.border.strong }} />
           </View>
           {title ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: spacing.lg, paddingRight: spacing.xs }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingLeft: onBack ? spacing.xs : spacing.lg,
+                paddingRight: spacing.xs,
+              }}
+            >
+              {onBack ? (
+                <Pressable
+                  onPress={onBack}
+                  accessibilityRole="button"
+                  accessibilityLabel="Atrás"
+                  style={{ width: 48, height: 48, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Ionicons name={UI_ICONS.back} size={24} color={colors.text.secondary} />
+                </Pressable>
+              ) : null}
               <View style={{ flex: 1, paddingVertical: spacing.sm }}>
                 <AppText variant="h3" accessibilityRole="header" numberOfLines={2}>
                   {title}

@@ -35,6 +35,7 @@ export const UI_ICONS = {
   doneCircle: 'checkmark-circle',
   pending: 'ellipse-outline',
   next: 'chevron-forward',
+  back: 'chevron-back',
   edit: 'create-outline',
   delete: 'trash-outline',
   focus: 'timer-outline',

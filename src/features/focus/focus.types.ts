@@ -1,4 +1,5 @@
 import type { DayItem, DayItemKind } from '@/features/home/dayAgenda';
+import type { DateKey } from '@/shared/utils/date';
 
 /**
  * Lo que se va a enfocar. Lo envía el botón "Enfocarme" de Hoy a la pantalla
@@ -14,15 +15,23 @@ export interface FocusTarget {
   goalTitle?: string | null;
   /** Minutos previstos (duración del compromiso o del paso), si se conocen */
   plannedMin?: number | null;
+  /** Día de Hoy desde el que se abrió (para marcarla lista al terminar); por defecto hoy */
+  dateKey?: DateKey;
 }
 
-export const focusTargetFromItem = (item: DayItem): FocusTarget => ({
+export const focusTargetFromItem = (item: DayItem, dateKey?: DateKey): FocusTarget => ({
   kind: item.kind,
   id: item.id,
   title: item.title,
   goalId: item.goalId ?? null,
   goalTitle: item.goalTitle ?? null,
-  plannedMin: item.startMin !== null && item.endMin !== null ? item.endMin - item.startMin : null,
+  plannedMin:
+    item.durationMin !== undefined
+      ? item.durationMin
+      : item.startMin !== null && item.endMin !== null
+        ? item.endMin - item.startMin
+        : null,
+  ...(dateKey ? { dateKey } : {}),
 });
 
 /** Pantallas de la pila raíz con parámetros */

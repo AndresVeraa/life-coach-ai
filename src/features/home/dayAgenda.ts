@@ -42,6 +42,12 @@ export interface DayItem {
   repeatsWeekly?: boolean;
   /** Orden entre pendientes sin hora */
   order?: number;
+  /**
+   * Duración real que trae la actividad (min). En pasos y rutinas solo si el
+   * usuario la indicó: los 30 min de dibujo por defecto no cuentan.
+   * undefined = la de startMin–endMin.
+   */
+  durationMin?: number | null;
 }
 
 /** Duración por defecto de pasos y rutinas con hora (min) */
@@ -135,6 +141,7 @@ export function buildDayAgenda(input: DayAgendaInput): DayItem[] {
       subtitle: gTitle ? `Meta: ${gTitle}` : undefined,
       startMin,
       endMin: startMin === null ? null : startMin + (s.durationMin || DEFAULT_ITEM_MINUTES),
+      durationMin: s.durationMin || null,
       done: s.done,
       completable: true,
       goalId: s.goalId,
@@ -155,6 +162,7 @@ export function buildDayAgenda(input: DayAgendaInput): DayItem[] {
       title: t.title,
       startMin,
       endMin: startMin === null ? null : startMin + DEFAULT_ITEM_MINUTES,
+      durationMin: null,
       done: isToday ? t.completed : (t.completions ?? []).includes(dateKey),
       // Las rutinas se marcan el mismo día
       completable: isToday,

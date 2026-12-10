@@ -14,18 +14,20 @@ interface Props {
   onChange: (value: string | null) => void;
   /** Hora con la que se abre el carrusel si no hay valor */
   scrollToHint?: string;
+  /** Ofrecer "Sin hora" (por defecto sí) */
+  allowNone?: boolean;
 }
 
 /** Selector de hora opcional: "Sin hora" y medias horas en un carrusel de chips de 48 px. */
-export function TimeChips({ value, onChange, scrollToHint }: Props) {
+export function TimeChips({ value, onChange, scrollToHint, allowNone = true }: Props) {
   const { colors, spacing, radius } = useTheme();
   const ref = useRef<ScrollView>(null);
-  const options: (string | null)[] = [null, ...HALF_HOUR_TIMES];
+  const options: (string | null)[] = allowNone ? [null, ...HALF_HOUR_TIMES] : HALF_HOUR_TIMES;
 
   useEffect(() => {
     const target = value ?? scrollToHint;
     const idx = target ? options.indexOf(target) : 0;
-    if (idx > 2) setTimeout(() => ref.current?.scrollTo({ x: (idx - 1) * 84, animated: false }), 50);
+    if (idx > 1) setTimeout(() => ref.current?.scrollTo({ x: (idx - 1) * 84, animated: false }), 50);
     // Solo al abrir
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
