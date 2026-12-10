@@ -8,6 +8,7 @@ import { SignupScreen } from '@/features/auth/screens/SignupScreen';
 import { useAuthStore } from '@/features/auth/auth.store';
 import { AppSplash } from '@/shared/ui/AppSplash';
 import { OfflineBannerLayout } from '@/shared/ui/OfflineBanner';
+import { OnboardingScreen, useOnboardingGate } from '@/features/profile/OnboardingScreen';
 
 type AuthStackParamList = {
   Login: undefined;
@@ -76,8 +77,14 @@ const RootNavigatorContent = () => {
   // La banda sin conexión solo existe con sesión (R30)
   return (
     <OfflineBannerLayout>
-      <AppNavigator />
+      <SignedInContent />
     </OfflineBannerLayout>
   );
+};
+
+/** Cuenta nueva: primero la bienvenida de 3 preguntas; después, la app */
+const SignedInContent = () => {
+  const showOnboarding = useOnboardingGate();
+  return showOnboarding ? <OnboardingScreen /> : <AppNavigator />;
 };
 

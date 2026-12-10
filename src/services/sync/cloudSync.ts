@@ -23,6 +23,7 @@ import { useScheduleStore } from '@/store/schedule.store';
 import { useCoachStore } from '@/features/coach/coach.store';
 import { useAuditStore } from '@/features/audit/audit.store';
 import { useGoalsStore } from '@/features/goals/goals.store';
+import { usePreferencesStore } from '@/features/profile/preferences.store';
 import { getConfig } from '@/constants/config';
 
 const TABLE = 'user_state';
@@ -48,6 +49,7 @@ const SYNCED_STORES: { key: string; store: PersistedStore }[] = [
   { key: 'coach-chat-v2-storage', store: useCoachStore as unknown as PersistedStore },
   { key: 'audit-analytics-v2-storage', store: useAuditStore as unknown as PersistedStore },
   { key: 'goals-storage', store: useGoalsStore as unknown as PersistedStore },
+  { key: 'preferences-storage', store: usePreferencesStore as unknown as PersistedStore },
 ];
 
 interface SyncMeta {
@@ -275,7 +277,15 @@ export const cloudSync = {
   resetInMemory: async () => {
     cloudSync.stop();
     type ResettableStore = { setState: (state: unknown, replace: true) => void; getInitialState: () => unknown };
-    const stores = [useTasksStore, useUniversityStore, useScheduleStore, useCoachStore, useAuditStore] as unknown as ResettableStore[];
+    const stores = [
+      useTasksStore,
+      useUniversityStore,
+      useScheduleStore,
+      useCoachStore,
+      useAuditStore,
+      useGoalsStore,
+      usePreferencesStore,
+    ] as unknown as ResettableStore[];
     stores.forEach((s) => s.setState(s.getInitialState(), true));
     // Salud: AsyncStorage ya quedó limpio con preferencias preservadas; recargarlo
     await useHealthStore.persist.rehydrate();

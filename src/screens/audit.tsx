@@ -204,21 +204,21 @@ export default function Audit() {
 
       <ScrollView style={styles.scroll} contentContainerStyle={{ padding: 16, paddingBottom: 30 }}>
 
-        {/* ══ PRODUCTIVITY SCORE ══ */}
+        {/* ══ ÍNDICE DE ATENCIÓN ══ */}
         <View style={[styles.card, { alignItems: 'center', paddingVertical: 20 }]}>
           <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text.secondary, marginBottom: 6 }}>
-            ⚡ Productivity Score
+            Índice de atención
           </Text>
           <View style={[styles.scoreBadge, { backgroundColor: scoreBg }]}>
             <Text
               style={[styles.scoreText, { color: scoreColor }]}
-              accessibilityLabel={score === null ? 'Sin puntuación todavía' : `Puntuación ${score} de 100`}
+              accessibilityLabel={score === null ? 'Índice de atención: sin datos todavía' : `Índice de atención: ${score} de 100`}
             >
               {score === null ? '—' : score}
             </Text>
           </View>
           <Text style={{ fontSize: 12, color: colors.text.secondary, marginTop: 6 }}>
-            {score === null ? 'Sin datos aún: registra una sesión de enfoque' :
+            {score === null ? 'Sin datos aún: haz una sesión de enfoque' :
              score >= 80 ? '🔥 ¡Imparable!' :
              score >= 60 ? '💪 Vas bien' :
              score >= 40 ? '⚠️ Puedes mejorar' : '🚨 ¡Modo alerta!'}
@@ -246,7 +246,7 @@ export default function Audit() {
 
         {/* ══ FOCUS TIMER ══ */}
         <View style={[styles.card, { alignItems: 'center' }]}>
-          <Text style={styles.sectionTitle}>🧠 Modo Enfoque</Text>
+          <Text style={styles.sectionTitle}>🧠 Sesión de enfoque</Text>
 
           {/* Focus category */}
           <TouchableOpacity
@@ -273,7 +273,7 @@ export default function Audit() {
           {/* Timer buttons */}
           {!timerRunning ? (
             <TouchableOpacity onPress={startTimer} style={styles.startBtn} activeOpacity={0.8}>
-              <Text style={styles.startBtnText}>▶ Iniciar Timer</Text>
+              <Text style={styles.startBtnText}>▶ Empezar a contar</Text>
             </TouchableOpacity>
           ) : (
             <View style={styles.timerActions}>
@@ -295,7 +295,7 @@ export default function Audit() {
         >
           <Text style={{ fontSize: 18 }}>🚨</Text>
           <View style={{ flex: 1, marginLeft: 10 }}>
-            <Text style={styles.distractionBtnTitle}>Registrar Distracción</Text>
+            <Text style={styles.distractionBtnTitle}>Anotar una distracción</Text>
             <Text style={styles.distractionBtnSub}>Perdí tiempo en algo...</Text>
           </View>
           <Text style={{ fontSize: 16, color: colors.danger.text }}>+</Text>
@@ -304,7 +304,7 @@ export default function Audit() {
         {/* ══ DISTRACTION RADAR ══ */}
         {distractionRadar.length > 0 && (
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>🔍 Ladrones de Tiempo</Text>
+            <Text style={styles.sectionTitle}>🔍 Lo que más te distrae</Text>
             <Text style={{ fontSize: 12, color: colors.text.secondary, marginBottom: 10 }}>
               Tu mayor enemigo: <Text style={{ fontWeight: '700', color: colors.danger.text }}>{stats.topDistraction}</Text>
             </Text>
@@ -345,7 +345,7 @@ export default function Audit() {
         {/* ══ RECENT ACTIVITY ══ */}
         {entries.length > 0 && (
           <View style={styles.card}>
-            <Text style={styles.sectionTitle}>🕐 Actividad Reciente</Text>
+            <Text style={styles.sectionTitle}>🕐 Lo último que anotaste</Text>
             {entries.slice(0, 6).map((entry) => (
               <View key={entry.id} style={styles.activityItem}>
                 <View style={[
@@ -394,7 +394,7 @@ export default function Audit() {
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { maxHeight: '85%' }]}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>🚨 Registrar Distracción</Text>
+              <Text style={styles.modalTitle}>🚨 Anotar una distracción</Text>
               <TouchableOpacity onPress={() => setShowDistractionModal(false)}>
                 <Text style={{ fontSize: 20, color: colors.text.secondary }}>✕</Text>
               </TouchableOpacity>

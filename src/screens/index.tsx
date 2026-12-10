@@ -30,6 +30,7 @@ import { blocksForDate, isBlockDoneOn } from '@/features/home/commitments';
 import { ACTIONS, CONCEPTS } from '@/shared/copy/vocabulary';
 import { buildDayAgenda, dayProgress, minToHHmm, pickNow, type DayItem } from '@/features/home/dayAgenda';
 import { useGoalsStore } from '@/features/goals/goals.store';
+import { usePreferencesStore } from '@/features/profile/preferences.store';
 import { focusTargetFromItem } from '@/features/focus/focus.types';
 import { useStartFocus } from '@/features/focus/useStartFocus';
 import { TodayHeader } from '@/features/home/components/TodayHeader';
@@ -188,6 +189,8 @@ export default function Home() {
   const isUniversityInitialized = useUniversityStore(state => state.isInitialized);
   const ensureAcademicCalendar = useUniversityStore(state => state.ensureAcademicCalendar);
   const daysUntilExam = useDaysUntilNextEvaluation();
+  // Modo Estudiante apagado: sin avisos académicos (exámenes, "configura Universidad")
+  const studentMode = usePreferencesStore((st) => st.studentMode);
 
   // Inicializar calendario académico si es necesario
   useEffect(() => {
@@ -529,7 +532,7 @@ export default function Home() {
           showsVerticalScrollIndicator={false}
         >
           {/* Aviso de exámenes (≤ 14 días) */}
-          {daysUntilExam > 0 && daysUntilExam <= 14 && (
+          {studentMode && daysUntilExam > 0 && daysUntilExam <= 14 && (
             <Pressable
               onPress={() => navigation.navigate('UniversitySchedule')}
               accessibilityRole="button"
@@ -568,7 +571,7 @@ export default function Home() {
               onToggle={handleToggleItem}
               onFocus={handleFocusItem}
               onOpen={handleOpenItem}
-              onSetupUniversity={hasUniversity ? undefined : () => navigation.navigate('UniversitySchedule')}
+              onSetupUniversity={hasUniversity || !studentMode ? undefined : () => navigation.navigate('UniversitySchedule')}
               canFocus={isToday}
             />
           ) : (

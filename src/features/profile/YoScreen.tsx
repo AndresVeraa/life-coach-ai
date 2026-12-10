@@ -7,6 +7,7 @@ import {
   Modal,
   StyleSheet,
   ActivityIndicator,
+  Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
@@ -17,8 +18,15 @@ import { useTheme, ThemeMode } from '@/theme/ThemeContext';
 import type { ColorPalette } from '@/theme/tokens';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { cloudSync } from '@/services/sync/cloudSync';
-import { ScreenHeader } from '@/shared/ui/ScreenHeader';
+import { AppHeader } from '@/shared/ui/AppHeader';
 import { isUsageStatsAvailable } from '@/services/deviceUsage/DeviceUsageModule';
+import { FONT_SCALES, FONT_SCALE_LABELS, type FontScaleLevel } from '@/theme/fontScale';
+import { useToday } from '@/shared/hooks/useToday';
+import { useAuditStore } from '@/features/audit/audit.store';
+import { useGoalsStore } from '@/features/goals/goals.store';
+import { useHealthStore } from '@/features/health/health.store';
+import { usePreferencesStore } from './preferences.store';
+import { focusLabel, weekSummary } from './yoSummary';
 
 export type YoStackParamList = {
   YoHome: undefined;
@@ -28,10 +36,11 @@ export type YoStackParamList = {
   Audit: undefined;
 };
 
-/** Pantallas de la pila raíz alcanzables desde Yo (navigate sube hasta ella) */
-type RootReachable = { UniversitySchedule: undefined };
+/** Pantallas alcanzables desde Yo fuera de su pila (navigate sube hasta ellas) */
+type RootReachable = { UniversitySchedule: undefined; MetasTab: undefined };
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
+type IconName = IoniconName;
 
 const initialsOf = (name?: string | null, email?: string | null) => {
   const source = (name || email || '?').trim();
@@ -40,11 +49,25 @@ const initialsOf = (name?: string | null, email?: string | null) => {
 };
 
 /**
- * Pantalla "Yo" (spec UX 4.1): cuenta, bienestar, universidad, apariencia y cierre de sesión.
+ * Pantalla "Yo" (fase 6): cuenta, resumen real de la semana, bienestar,
+ * Universidad (solo en Modo Estudiante), preferencias accesibles y cierre de sesión.
  */
 export const YoScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<YoStackParamList & RootReachable>>();
-  const { colors, typography, mode, setMode } = useTheme();
+  const { colors, typography, mode, setMode, fontScaleLevel, setFontScaleLevel } = useTheme();
+  const stackStats = fontScaleLevel !== 'normal';
+  const today = useToday().key;
+  const studentMode = usePreferencesStore((st) => st.studentMode);
+  const setStudentMode = usePreferencesStore((st) => st.setStudentMode);
+  const entries = useAuditStore((st) => st.entries);
+  const steps = useGoalsStore((st) => st.steps);
+  const sleepRecords = useHealthStore((st) => st.sleepRecords);
+  const wakeTime = useHealthStore((st) => st.targetWakeTime);
+  const bedTime = useHealthStore((st) => st.targetBedTime);
+  const summary = useMemo(
+    () => weekSummary({ today, entries, steps, sleepRecords }),
+    [today, entries, steps, sleepRecords]
+  );
   const { user, logout, isLoading } = useAuth();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(colors), [colors]);
@@ -75,7 +98,7 @@ export const YoScreen = () => {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Yo" />
+      <AppHeader title="Yo" subtitle="Tu semana, tu bienestar y tus ajustes" />
       <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
         {/* 1. Tarjeta de cuenta */}
         <Pressable
@@ -99,24 +122,106 @@ export const YoScreen = () => {
           <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
         </Pressable>
 
-        {/* 2. Mi bienestar */}
+        {/* 2. Resumen real de la semana */}
+        <View style={{ marginTop: 20, paddingHorizontal: 16 }}>
+          <Text style={[typography.overline, { color: colors.text.secondary, marginBottom: 8 }]} accessibilityRole="header">
+            Esta semana
+          </Text>
+          {/* Con letra grande, una tarjeta por fila: nada se corta */}
+          <View style={{ flexDirection: stackStats ? 'column' : 'row', gap: 8 }}>
+            <StatCard
+              icon="timer-outline"
+              value={String(summary.focusMinutes)}
+              label={summary.focusMinutes === 1 ? 'Minuto enfocado' : 'Minutos enfocados'}
+              a11yValue={focusLabel(summary.focusMinutes)}
+              stacked={stackStats}
+              onPress={() => navigation.navigate('Audit')}
+              colors={colors}
+            />
+            <StatCard
+              icon="footsteps-outline"
+              value={String(summary.stepsDone)}
+              label={summary.stepsDone === 1 ? 'Paso logrado' : 'Pasos logrados'}
+              stacked={stackStats}
+              onPress={() => navigation.navigate('MetasTab')}
+              colors={colors}
+            />
+            <StatCard
+              icon="moon-outline"
+              value={summary.sleepAvgHours === null ? '—' : `${summary.sleepAvgHours.toFixed(1).replace('.', ',')} h`}
+              label="Promedio de sueño"
+              stacked={stackStats}
+              a11yValue={
+                summary.sleepAvgHours === null
+                  ? 'sin registros'
+                  : `${summary.sleepAvgHours.toFixed(1).replace('.', ',')} horas en ${summary.sleepNights} ${summary.sleepNights === 1 ? 'noche' : 'noches'}`
+              }
+              onPress={() => navigation.navigate('Health')}
+              colors={colors}
+            />
+          </View>
+        </View>
+
+        {/* 3. Mi bienestar */}
         <Section title="Mi bienestar" colors={colors}>
-          <Row icon="moon-outline" title="Salud" subtitle="Sueño y energía" onPress={() => navigation.navigate('Health')} colors={colors} />
+          <Row icon="pulse-outline" title="Índice de atención" subtitle="Tu enfoque y lo que te distrae" onPress={() => navigation.navigate('Audit')} colors={colors} />
+          <Row
+            icon="moon-outline"
+            title="Descanso y sueño"
+            subtitle={`Despiertas ${wakeTime} · Duermes ${bedTime}`}
+            onPress={() => navigation.navigate('Health')}
+            colors={colors}
+            isLast={!isUsageStatsAvailable()}
+          />
           {/* Solo si el build trae el módulo nativo de uso (si no, no hay datos reales) */}
           {isUsageStatsAvailable() && (
-            <Row icon="stats-chart-outline" title="Analítica" subtitle="Tiempo de pantalla" onPress={() => navigation.navigate('Analytics')} colors={colors} />
+            <Row icon="phone-portrait-outline" title="Tiempo de pantalla" subtitle="Cuánto usas el teléfono" onPress={() => navigation.navigate('Analytics')} colors={colors} isLast />
           )}
-          <Row icon="eye-off-outline" title="Auditoría de distracciones" subtitle="Registra lo que te distrae" onPress={() => navigation.navigate('Audit')} colors={colors} isLast />
         </Section>
 
-        {/* 3. Universidad */}
-        <Section title="Universidad" colors={colors}>
-          <Row icon="school-outline" title="Horario y materias" onPress={() => navigation.navigate('UniversitySchedule')} colors={colors} isLast />
-        </Section>
+        {/* 4. Universidad (Modo Estudiante) */}
+        {studentMode && (
+          <Section title="Universidad" colors={colors}>
+            <Row icon="school-outline" title="Horario y materias" subtitle="Clases, exámenes y estudio" onPress={() => navigation.navigate('UniversitySchedule')} colors={colors} isLast />
+          </Section>
+        )}
 
-        {/* 4. Ajustes */}
-        <Section title="Ajustes" colors={colors}>
-          <View style={styles.settingBlock}>
+        {/* 5. Preferencias */}
+        <Section title="Preferencias" colors={colors}>
+          <Pressable
+            onPress={() => setStudentMode(!studentMode)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: studentMode }}
+            accessibilityLabel="Modo Estudiante"
+            accessibilityHint="Muestra Universidad aquí y los avisos de exámenes en Hoy"
+            style={({ pressed }) => [styles.switchRow, pressed && { backgroundColor: colors.bg.surface2 }]}
+          >
+            <Ionicons name="school-outline" size={24} color={colors.text.secondary} />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={[typography.body, { color: colors.text.primary }]}>Modo Estudiante</Text>
+              <Text style={[typography.caption, { color: colors.text.secondary }]}>
+                {studentMode ? 'Activado: ves Universidad y los avisos de exámenes' : 'Desactivado: sin Universidad ni avisos académicos'}
+              </Text>
+            </View>
+            <Switch
+              value={studentMode}
+              onValueChange={setStudentMode}
+              trackColor={{ false: colors.border.strong, true: colors.brand.primary }}
+              thumbColor={colors.bg.surface1}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+          </Pressable>
+
+          <View style={[styles.settingBlock, { borderTopWidth: 1, borderTopColor: colors.border.subtle }]}>
+            <View style={styles.rowTitleLine}>
+              <Ionicons name="text-outline" size={24} color={colors.text.secondary} />
+              <Text style={[typography.body, { color: colors.text.primary, marginLeft: 12 }]}>Tamaño de letra</Text>
+            </View>
+            <FontSizePicker value={fontScaleLevel} onChange={setFontScaleLevel} colors={colors} />
+          </View>
+
+          <View style={[styles.settingBlock, { borderTopWidth: 1, borderTopColor: colors.border.subtle }]}>
             <View style={styles.rowTitleLine}>
               <Ionicons name="contrast-outline" size={24} color={colors.text.secondary} />
               <Text style={[typography.body, { color: colors.text.primary, marginLeft: 12 }]}>Apariencia</Text>
@@ -125,7 +230,7 @@ export const YoScreen = () => {
           </View>
         </Section>
 
-        {/* 5. Cerrar sesión */}
+        {/* 6. Cerrar sesión */}
         <View style={styles.section}>
           <View style={styles.card}>
             <Pressable
@@ -142,7 +247,7 @@ export const YoScreen = () => {
           </View>
         </View>
 
-        {/* 6. Pie */}
+        {/* 7. Pie */}
         <Text style={[typography.caption, styles.footer, { color: colors.text.tertiary }]}>Life Coach AI v{version}</Text>
       </ScrollView>
 
@@ -224,13 +329,104 @@ const Row = ({
     >
       <Ionicons name={icon} size={24} color={colors.text.secondary} />
       <View style={{ flex: 1, marginLeft: 12 }}>
-        <Text style={[typography.body, { color: colors.text.primary }]} numberOfLines={1}>{title}</Text>
+        <Text style={[typography.body, { color: colors.text.primary }]} numberOfLines={2}>{title}</Text>
         {subtitle ? (
-          <Text style={[typography.caption, { color: colors.text.secondary }]} numberOfLines={1}>{subtitle}</Text>
+          <Text style={[typography.caption, { color: colors.text.secondary }]} numberOfLines={2}>{subtitle}</Text>
         ) : null}
       </View>
       <Ionicons name="chevron-forward" size={20} color={colors.text.tertiary} />
     </Pressable>
+  );
+};
+
+const StatCard = ({
+  icon,
+  value,
+  label,
+  a11yValue,
+  onPress,
+  colors,
+  stacked,
+}: {
+  icon: IconName;
+  value: string;
+  label: string;
+  a11yValue?: string;
+  onPress: () => void;
+  colors: ColorPalette;
+  /** Una fila a todo el ancho (letra grande) en vez de una columna de tres */
+  stacked?: boolean;
+}) => {
+  const { typography } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${a11yValue ?? value}`}
+      style={({ pressed }) => ({
+        flex: stacked ? undefined : 1,
+        minHeight: stacked ? 64 : 104,
+        padding: 12,
+        borderRadius: 14,
+        borderWidth: 1,
+        borderColor: colors.border.subtle,
+        backgroundColor: pressed ? colors.bg.surface2 : colors.bg.surface1,
+        flexDirection: stacked ? 'row' : 'column',
+        alignItems: stacked ? 'center' : 'flex-start',
+        gap: stacked ? 12 : 0,
+      })}
+    >
+      <Ionicons name={icon} size={22} color={colors.brand.primary} />
+      <Text style={[typography.h3, { color: colors.text.primary, marginTop: stacked ? 0 : 6 }]} numberOfLines={1}>
+        {value}
+      </Text>
+      <Text style={[typography.caption, { color: colors.text.secondary, flexShrink: 1 }]}>{label}</Text>
+    </Pressable>
+  );
+};
+
+const FONT_LEVELS: FontScaleLevel[] = ['normal', 'grande', 'muy_grande'];
+
+/** Tres botones grandes con una muestra "Aa" del tamaño real */
+const FontSizePicker = ({ value, onChange, colors }: { value: FontScaleLevel; onChange: (l: FontScaleLevel) => void; colors: ColorPalette }) => {
+  const { typography } = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+      {FONT_LEVELS.map((level) => {
+        const selected = level === value;
+        return (
+          <Pressable
+            key={level}
+            onPress={() => onChange(level)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            accessibilityLabel={`Tamaño de letra ${FONT_SCALE_LABELS[level]}`}
+            style={{
+              flex: 1,
+              minHeight: 72,
+              borderRadius: 12,
+              alignItems: 'center',
+              justifyContent: 'center',
+              paddingVertical: 8,
+              borderWidth: selected ? 2 : 1,
+              borderColor: selected ? colors.brand.primary : colors.border.default,
+              backgroundColor: selected ? colors.brand.primarySoft : colors.bg.surface2,
+            }}
+          >
+            {/* La muestra no se escala con el sistema: enseña la diferencia entre opciones */}
+            <Text
+              allowFontScaling={false}
+              style={{ fontSize: Math.round(18 * FONT_SCALES[level]), fontWeight: '700', color: selected ? colors.brand.primary : colors.text.primary }}
+            >
+              Aa
+            </Text>
+            <Text style={[typography.label, { color: selected ? colors.brand.primary : colors.text.secondary, marginTop: 2 }]} numberOfLines={1}>
+              {FONT_SCALE_LABELS[level]}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 };
 
@@ -258,7 +454,7 @@ const SegmentedControl = ({ value, onChange, colors }: { value: ThemeMode; onCha
             accessibilityLabel={`Apariencia ${m.label}`}
             style={{
               flex: 1,
-              minHeight: 44,
+              minHeight: 48,
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: 8,
@@ -311,6 +507,7 @@ const makeStyles = (colors: ColorPalette) =>
     },
     row: { minHeight: 56, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
     settingBlock: { padding: 16 },
+    switchRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8 },
     rowTitleLine: { flexDirection: 'row', alignItems: 'center' },
     footer: { textAlign: 'center', marginTop: 24 },
     backdrop: { flex: 1, backgroundColor: colors.bg.overlay },
