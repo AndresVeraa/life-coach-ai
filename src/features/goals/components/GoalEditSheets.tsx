@@ -54,7 +54,7 @@ export function GoalEditSheet({ goal, visible, today, onClose }: { goal: Goal; v
       <FieldLabel>Área de vida (opcional)</FieldLabel>
       <AreaPicker value={area} onChange={setArea} />
       <FieldLabel>Fecha objetivo</FieldLabel>
-      <TargetDatePicker value={targetDate} onChange={setTargetDate} today={today} />
+      <TargetDatePicker value={targetDate} onChange={setTargetDate} today={today} allowExact />
     </BottomSheet>
   );
 }

@@ -1,27 +1,53 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { sendMessageToGemini, ToolCall } from '@/services/api/geminiService';
+import { sendMessageToGemini } from '@/services/api/geminiService';
 import { useTasksStore } from '@/features/tasks/tasks.store';
-import { useScheduleStore, SCHEDULE_COLORS } from '@/store/schedule.store';
-import { newId } from '@/shared/utils/id';
-import { todayKey, type DateKey } from '@/shared/utils/date';
-import { nextDateForDayIndex } from '@/features/home/commitments';
+import { useScheduleStore } from '@/store/schedule.store';
 import { useGoalsStore } from '@/features/goals/goals.store';
+import { useUniversityStore } from '@/features/agenda/university.store';
+import { useHealthStore } from '@/features/health/health.store';
+import { buildDayAgenda } from '@/features/home/dayAgenda';
+import { newId } from '@/shared/utils/id';
+import { isSameLocalDay, minutesSinceMidnight, todayKey } from '@/shared/utils/date';
+import { executeToolCall, undoAction as undoToolAction, type ActionResult } from './coachTools';
+import { buildCoachContext } from './coachContext';
 
-// --- Types ---
-/** Qué creó la acción, para "Ver en Hoy" y "Deshacer" (fase 5) */
-export type ActionEntityType = 'rutina' | 'compromiso' | 'meta' | 'paso';
+export type { ActionResult, ActionEntityType } from './coachTools';
 
-export interface ActionResult {
-  tool: string;
-  label: string;
-  success: boolean;
-  entityType?: ActionEntityType;
-  entityId?: string;
-  /** Día local en que aparece en Hoy, si aplica */
-  date?: DateKey;
-}
+/** Resumen del día real para el prompt (agenda, horas libres, pendientes) */
+const currentContext = (): string => {
+  try {
+    const today = todayKey();
+    const { goals, steps } = useGoalsStore.getState();
+    const uni = useUniversityStore.getState();
+    const health = useHealthStore.getState();
+    const agenda = buildDayAgenda({
+      dateKey: today,
+      todayKey: today,
+      blocks: useScheduleStore.getState().blocks,
+      subjects: uni.subjects,
+      calendar: uni.academicCalendar,
+      studyBlocks: uni.studyBlocks,
+      steps,
+      goals,
+      tasks: useTasksStore.getState().tasks,
+      isToday: (ms) => isSameLocalDay(ms, new Date()),
+    });
+    return buildCoachContext({
+      today,
+      nowMin: minutesSinceMidnight(),
+      agenda,
+      goals,
+      steps,
+      wakeTime: health.targetWakeTime,
+      bedTime: health.targetBedTime,
+    });
+  } catch (e) {
+    console.warn('No se pudo preparar el contexto del Coach:', e);
+    return '';
+  }
+};
 
 export interface CoachMessageItem {
   id: string;
@@ -44,84 +70,11 @@ export interface CoachStore {
   /** Quita el error y su pregunta, y vuelve a preguntar */
   retryMessage: (errorMessageId: string) => Promise<void>;
   clearChat: () => void;
+  /** "Deshacer" en la tarjeta de una acción: borra lo creado y marca la tarjeta */
+  undoAction: (messageId: string, actionIndex: number) => boolean;
   addErrorMessage: (text: string, retryText: string) => void;
   setLoading: (loading: boolean) => void;
 }
-
-// --- Ejecutor de herramientas ---
-const executeToolCall = (toolCall: ToolCall): ActionResult => {
-  try {
-    // Safety check for toolCall.args
-    if (!toolCall.args) {
-      return { tool: toolCall.name, label: `Error: argumentos de herramienta faltantes`, success: false };
-    }
-
-    switch (toolCall.name) {
-      case 'add_habit': {
-        const { title, category, frequency, reminderTime } = toolCall.args;
-        // "Una sola vez" ya no es una rutina: es un paso suelto para hoy
-        if (frequency === 'once') {
-          const date = todayKey();
-          const stepId = useGoalsStore.getState().addStep({
-            title: title || 'Nuevo paso',
-            scheduledDate: date,
-            scheduledTime: typeof reminderTime === 'string' ? reminderTime : null,
-          });
-          return stepId
-            ? { tool: 'add_habit', label: `Paso "${title}" agregado a hoy`, success: true, entityType: 'paso', entityId: stepId, date }
-            : { tool: 'add_habit', label: 'Error: el paso necesita un título', success: false };
-        }
-        const entityId = useTasksStore.getState().addTask({
-          title: title || 'Nuevo hábito',
-          category: category || 'carrera',
-          frequency: frequency || 'daily',
-          reminderTime: reminderTime,
-          priority: 'normal',
-          tag: 'personal',
-        });
-        return {
-          tool: 'add_habit',
-          label: `Hábito "${title}" añadido`,
-          success: true,
-          entityType: 'rutina',
-          entityId,
-        };
-      }
-
-      case 'add_schedule_block': {
-        const { title, dayIndex, startHour, duration, repeatsWeekly } = toolCall.args;
-        const colorIdx = useScheduleStore.getState().blocks.length % SCHEDULE_COLORS.length;
-        // "el jueves" → la fecha del próximo jueves (hoy incluido). Compromiso de una
-        // sola vez salvo que el usuario pida que se repita.
-        const date = nextDateForDayIndex(todayKey(), dayIndex ?? new Date().getDay());
-        const entityId = useScheduleStore.getState().addBlock({
-          title: title || 'Nuevo bloque',
-          date,
-          repeatsWeekly: repeatsWeekly === true,
-          startHour: startHour ?? 9,
-          duration: duration ?? 1,
-          color: SCHEDULE_COLORS[colorIdx],
-          type: 'class',
-        });
-        const dias = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-        return {
-          tool: 'add_schedule_block',
-          label: `"${title}" agendado el ${dias[dayIndex ?? 0]} a las ${Math.floor(startHour)}:${String(Math.round((startHour % 1) * 60)).padStart(2, '0')}`,
-          success: true,
-          entityType: 'compromiso',
-          entityId,
-          date,
-        };
-      }
-
-      default:
-        return { tool: toolCall.name, label: `Herramienta desconocida: ${toolCall.name}`, success: false };
-    }
-  } catch (e: any) {
-    console.error('Error ejecutando tool:', e);
-    return { tool: toolCall.name, label: `Error: ${e.message}`, success: false };
-  }
-};
 
 // --- Store ---
 export const useCoachStore = create<CoachStore>()(
@@ -159,7 +112,7 @@ export const useCoachStore = create<CoachStore>()(
             .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text }));
 
           // 3. Llamar a Gemini con historial
-          const response = await sendMessageToGemini(history, userMessage);
+          const response = await sendMessageToGemini(history, userMessage, currentContext());
 
           // 4. Ejecutar tool calls si los hay (secuencialmente para mantener estado actualizado)
           let actions: ActionResult[] | undefined;
@@ -211,6 +164,22 @@ export const useCoachStore = create<CoachStore>()(
       },
 
       clearChat: () => set({ messages: [] }),
+
+      undoAction: (messageId, actionIndex) => {
+        const msg = get().messages.find((m) => m.id === messageId);
+        const action = msg?.actions?.[actionIndex];
+        if (!msg || !action || action.undone) return false;
+        const done = undoToolAction(action);
+        // Si ya no existía (lo borró a mano), la tarjeta igual queda como deshecha
+        set((state) => ({
+          messages: state.messages.map((m) =>
+            m.id === messageId
+              ? { ...m, actions: m.actions?.map((a, i) => (i === actionIndex ? { ...a, undone: true } : a)) }
+              : m
+          ),
+        }));
+        return done;
+      },
 
       setLoading: (loading) => set({ isLoading: loading }),
     }),

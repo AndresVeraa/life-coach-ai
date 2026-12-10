@@ -1,70 +1,37 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  TextInput,
-  FlatList,
-  ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
-  useWindowDimensions,
-} from 'react-native';
+import { View, Text, Pressable, TextInput, FlatList, ActivityIndicator, KeyboardAvoidingView, ScrollView } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
 import MarkdownMessage from '@/components/ui/MarkdownMessage';
-import { useCoachStore, ActionResult, CoachMessageItem } from '@/features/coach/coach.store';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useCoachStore, CoachMessageItem } from '@/features/coach/coach.store';
 import { useTheme } from '@/theme/ThemeContext';
 import { useIsOffline } from '@/shared/network/connectivity.store';
+import { useToday } from '@/shared/hooks/useToday';
+import { AppHeader, AppText, UI_ICONS } from '@/shared/ui';
+import { ActionCard, type ActionDestination } from '@/features/coach/components/ActionCard';
+import { CoachOffline, CoachWelcome } from '@/features/coach/components/CoachWelcome';
 
-// ── Quick suggestions ──
-const QUICK_PROMPTS = [
-  { icon: '🏋️', text: 'Quiero hacer ejercicio diario' },
-  { icon: '📚', text: 'Agrega el hábito de leer 10 páginas' },
-  { icon: '📅', text: 'Tengo clase de Cálculo mañana a las 10' },
-  { icon: '🧘', text: 'Quiero empezar a meditar' },
-];
-
-// ── Action Badge ──
-const ActionBadge = ({ action }: { action: ActionResult }) => {
+/**
+ * Pestaña Coach (fase 5): bienvenida con 3 formas de empezar, chat con
+ * tarjetas de lo que el Coach crea ("Ver en Hoy" / "Deshacer") y estado sin
+ * conexión tranquilo.
+ */
+function MessageTime({ time, right }: { time: string; right: boolean }) {
   const { colors } = useTheme();
   return (
-  <View
-    style={{
-      flexDirection: 'row',
-      alignItems: 'center',
-      backgroundColor: action.success ? colors.success.soft : colors.danger.soft,
-      borderWidth: 1,
-      borderColor: action.success ? colors.success.DEFAULT : colors.danger.DEFAULT,
-      borderRadius: 10,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      marginTop: 8,
-      gap: 6,
-    }}
-  >
-    <Text style={{ fontSize: 14 }}>{action.success ? '✅' : '❌'}</Text>
-    <Text
-      style={{
-        fontSize: 12,
-        color: action.success ? colors.success.text : colors.danger.text,
-        fontWeight: '600',
-        flex: 1,
-      }}
-    >
-      {action.label}
+    <Text style={{ color: colors.text.secondary, fontSize: 12, marginTop: 4, textAlign: right ? 'right' : 'left', paddingHorizontal: 4 }}>
+      {time}
     </Text>
-  </View>
   );
-};
-
-// ── Empty State ──
+}
 
 export default function Coach() {
-  const { width } = useWindowDimensions();
-  const { messages, isLoading, askCoach, clearChat, retryMessage } = useCoachStore();
-  const { colors } = useTheme();
-  const insets = useSafeAreaInsets();
+  const { messages, isLoading, askCoach, clearChat, retryMessage, undoAction } = useCoachStore();
+  const { colors, spacing } = useTheme();
+  const navigation = useNavigation<any>();
+  const today = useToday().key;
   const [input, setInput] = useState('');
+  const [confirmClear, setConfirmClear] = useState(false);
   const offline = useIsOffline();
   const blocked = isLoading || offline;
   const flatListRef = useRef<FlatList>(null);
@@ -75,234 +42,162 @@ export default function Coach() {
     }
   }, [messages.length]);
 
-  const handleSend = async () => {
-    if (!input.trim() || blocked) return;
-    const msg = input.trim();
+  // "¿Borrar?" vuelve a su estado si no se confirma
+  useEffect(() => {
+    if (!confirmClear) return;
+    const t = setTimeout(() => setConfirmClear(false), 4000);
+    return () => clearTimeout(t);
+  }, [confirmClear]);
+
+  const send = async (text: string) => {
+    const msg = text.trim();
+    if (!msg || blocked) return;
     setInput('');
     await askCoach(msg);
   };
 
-  const handleQuick = async (text: string) => {
-    if (blocked) return;
-    setInput('');
-    await askCoach(text);
+  const openDestination = (dest: ActionDestination) => {
+    if (dest.screen === 'hoy') navigation.navigate('HoyTab', { date: dest.date });
+    else if (dest.screen === 'meta') navigation.navigate('GoalDetail', { goalId: dest.goalId });
+    else navigation.navigate('MetasTab', { segment: 'rutinas' });
   };
 
   const renderMessage = ({ item }: { item: CoachMessageItem }) => {
     const isUser = item.role === 'user';
+    const time = new Date(item.createdAt).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+    const hasCards = !!item.actions?.length;
     return (
-      <View
-        style={{
-          flexDirection: 'row',
-          marginBottom: 10,
-          justifyContent: isUser ? 'flex-end' : 'flex-start',
-          paddingHorizontal: 8,
-        }}
-      >
-        {!isUser && (
-          <View
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 14,
-              backgroundColor: colors.brand.primary,
-              justifyContent: 'center',
-              alignItems: 'center',
-              marginRight: 6,
-              marginTop: 2,
-            }}
-          >
-            <Text style={{ fontSize: 13 }} accessibilityElementsHidden importantForAccessibility="no">🤖</Text>
-          </View>
-        )}
-
-        <View style={{ maxWidth: '78%', flexShrink: 1 }}>
-          {item.isError ? (
+      <View style={{ marginBottom: spacing.md, paddingHorizontal: spacing.sm }}>
+        <View style={{ flexDirection: 'row', justifyContent: isUser ? 'flex-end' : 'flex-start' }}>
+          {!isUser && (
             <View
-              accessibilityRole="alert"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
               style={{
-                backgroundColor: colors.danger.soft,
-                borderColor: colors.danger.DEFAULT,
-                borderWidth: 1,
-                borderRadius: 14,
-                padding: 12,
+                width: 32,
+                height: 32,
+                borderRadius: 16,
+                backgroundColor: colors.brand.primarySoft,
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginRight: 6,
+                marginTop: 2,
               }}
             >
-              <Text style={{ color: colors.text.primary, fontSize: 15, lineHeight: 22 }}>{item.text}</Text>
-              {item.retryText ? (
-                <TouchableOpacity
-                  onPress={() => retryMessage(item.id)}
-                  disabled={blocked}
-                  accessibilityRole="button"
-                  accessibilityLabel="Reintentar mensaje"
-                  style={{
-                    marginTop: 8,
-                    minHeight: 44,
-                    alignSelf: 'flex-start',
-                    justifyContent: 'center',
-                    paddingHorizontal: 14,
-                    borderRadius: 10,
-                    borderWidth: 1.5,
-                    borderColor: colors.danger.text,
-                  }}
-                >
-                  <Text style={{ color: colors.danger.text, fontSize: 15, fontWeight: '600' }}>Reintentar</Text>
-                </TouchableOpacity>
-              ) : null}
+              <Ionicons name="chatbubble-ellipses" size={16} color={colors.brand.primary} />
             </View>
-          ) : (
-            <MarkdownMessage text={item.text} role={isUser ? 'user' : 'assistant'} />
           )}
 
-          {item.actions &&
-            item.actions.map((action: ActionResult, idx: number) => (
-              <ActionBadge key={idx} action={action} />
-            ))}
+          {/* Con tarjetas, la columna ocupa todo el ancho: los botones caben en una línea a 360 px */}
+          <View style={{ maxWidth: isUser ? '82%' : '86%', flexShrink: 1 }}>
+            {item.isError ? (
+              <View
+                accessibilityRole="alert"
+                style={{
+                  backgroundColor: colors.danger.soft,
+                  borderColor: colors.danger.DEFAULT,
+                  borderWidth: 1,
+                  borderRadius: 14,
+                  padding: 12,
+                }}
+              >
+                <Text style={{ color: colors.text.primary, fontSize: 15, lineHeight: 22 }}>{item.text}</Text>
+                {item.retryText ? (
+                  <Pressable
+                    onPress={() => retryMessage(item.id)}
+                    disabled={blocked}
+                    accessibilityRole="button"
+                    accessibilityLabel="Reintentar mensaje"
+                    style={{
+                      marginTop: 8,
+                      minHeight: 48,
+                      alignSelf: 'flex-start',
+                      justifyContent: 'center',
+                      paddingHorizontal: 16,
+                      borderRadius: 10,
+                      borderWidth: 1.5,
+                      borderColor: colors.danger.text,
+                      opacity: blocked ? 0.5 : 1,
+                    }}
+                  >
+                    <Text style={{ color: colors.danger.text, fontSize: 15, fontWeight: '600' }}>Reintentar</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            ) : (
+              <MarkdownMessage text={item.text} role={isUser ? 'user' : 'assistant'} />
+            )}
 
-          <Text
-            style={{
-              color: colors.text.secondary,
-              fontSize: 12,
-              marginTop: 4,
-              textAlign: isUser ? 'right' : 'left',
-              paddingHorizontal: 4,
-            }}
-          >
-            {new Date(item.createdAt).toLocaleTimeString('es-ES', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })}
-          </Text>
+            {!hasCards && <MessageTime time={time} right={isUser} />}
+          </View>
         </View>
+
+        {/* Tarjetas de acción a todo el ancho del chat: los dos botones caben en una línea a 360 px */}
+        {hasCards && (
+          <View>
+            {item.actions!.map((action, idx) => (
+              <ActionCard
+                key={idx}
+                action={action}
+                today={today}
+                onOpen={openDestination}
+                onUndo={() => undoAction(item.id, idx)}
+              />
+            ))}
+            <MessageTime time={time} right={false} />
+          </View>
+        )}
       </View>
     );
   };
 
-  // Empty State component (defined here to have access to handleQuick)
-  const EmptyState = () => (
-    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24 }}>
-      <View
+  const clearButton =
+    messages.length > 0 ? (
+      <Pressable
+        onPress={() => {
+          if (confirmClear) {
+            clearChat();
+            setConfirmClear(false);
+          } else setConfirmClear(true);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={confirmClear ? 'Confirmar: borrar la conversación' : 'Borrar la conversación'}
         style={{
-          width: 72,
-          height: 72,
-          borderRadius: 36,
-          backgroundColor: colors.brand.primarySoft,
-          justifyContent: 'center',
+          minWidth: 48,
+          height: 48,
+          paddingHorizontal: confirmClear ? spacing.md : 0,
+          borderRadius: 24,
           alignItems: 'center',
-          marginBottom: 16,
+          justifyContent: 'center',
+          flexDirection: 'row',
+          gap: 4,
+          backgroundColor: confirmClear ? colors.danger.soft : 'transparent',
         }}
       >
-        <Text style={{ fontSize: 36 }}>🤖</Text>
-      </View>
-      <Text
-        style={{
-          fontSize: 18,
-          fontWeight: '700',
-          color: colors.text.primary,
-          marginBottom: 6,
-        }}
-      >
-        Coach IA con Superpoderes
-      </Text>
-      <Text
-        style={{
-          fontSize: 13,
-          color: colors.text.secondary,
-          textAlign: 'center',
-          lineHeight: 19,
-          marginBottom: 20,
-        }}
-      >
-        Puedo crear hábitos, agendar clases y organizar tu día. ¡Solo pídemelo!
-      </Text>
+        <Ionicons name={UI_ICONS.delete} size={22} color={confirmClear ? colors.danger.text : colors.text.secondary} />
+        {confirmClear ? (
+          <AppText variant="label" color={colors.danger.text}>
+            ¿Borrar?
+          </AppText>
+        ) : null}
+      </Pressable>
+    ) : undefined;
 
-      {/* Quick prompts */}
-      <View style={{ width: '100%', gap: 8 }}>
-        {QUICK_PROMPTS.map((q, i) => (
-          <TouchableOpacity
-            key={i}
-            onPress={() => handleQuick(q.text)}
-            accessibilityRole="button"
-            style={{
-              minHeight: 48,
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: colors.bg.surface2,
-              borderWidth: 1,
-              borderColor: colors.border.subtle,
-              borderRadius: 12,
-              paddingHorizontal: 14,
-              paddingVertical: 12,
-              gap: 10,
-            }}
-          >
-            <Text style={{ fontSize: 18 }}>{q.icon}</Text>
-            <Text style={{ fontSize: 13, color: colors.text.primary, flex: 1 }}>
-              {q.text}
-            </Text>
-            <Text style={{ fontSize: 13, color: colors.text.tertiary }}>
-              →
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-    </View>
-  );
+  const canSend = !blocked && !!input.trim();
 
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.bg.base }}
-      behavior="padding"
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
-    >
-      {/* Header */}
-      <View
-        style={{
-          backgroundColor: colors.header.brandBg,
-          paddingTop: insets.top + 12,
-          paddingBottom: 14,
-          paddingHorizontal: 16,
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-        }}
-      >
-        <View>
-          <Text
-            style={{ fontSize: 22, fontWeight: '700', color: colors.header.onBrandBg }}
-            accessibilityRole="header"
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.3}
-          >
-            🤖 Coach IA
-          </Text>
-          <Text style={{ fontSize: 13, color: colors.header.onBrandBg, opacity: 0.85, marginTop: 2 }} numberOfLines={1}>
-            Puede agendar y crear hábitos
-          </Text>
-        </View>
-        {messages.length > 0 && (
-          <TouchableOpacity
-            onPress={clearChat}
-            accessibilityRole="button"
-            accessibilityLabel="Limpiar conversación"
-            style={{
-              backgroundColor: 'rgba(255,255,255,0.15)',
-              borderRadius: 8,
-              paddingHorizontal: 12,
-              minHeight: 44,
-              justifyContent: 'center',
-            }}
-          >
-            <Text style={{ color: colors.header.onBrandBg, fontSize: 13, fontWeight: '600' }}>
-              Limpiar
-            </Text>
-          </TouchableOpacity>
-        )}
-      </View>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg.base }} behavior="padding">
+      <AppHeader
+        title="Coach"
+        subtitle={offline ? 'Sin conexión' : isLoading ? 'Pensando…' : 'Te ayudo a planear tu día'}
+        right={clearButton}
+        onProfile={() => navigation.navigate('YoTab')}
+      />
 
-      {/* Messages or empty state */}
       {messages.length === 0 ? (
-        <EmptyState />
+        <ScrollView style={{ flex: 1 }} keyboardShouldPersistTaps="handled">
+          <CoachWelcome onPick={send} disabled={blocked} />
+        </ScrollView>
       ) : (
         <FlatList
           ref={flatListRef}
@@ -310,82 +205,79 @@ export default function Coach() {
           renderItem={renderMessage}
           keyExtractor={(item) => item.id}
           style={{ flex: 1 }}
-          contentContainerStyle={{ paddingVertical: 12 }}
-          onContentSizeChange={() =>
-            setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50)
-          }
+          contentContainerStyle={{ paddingVertical: spacing.md }}
+          onContentSizeChange={() => setTimeout(() => flatListRef.current?.scrollToEnd({ animated: true }), 50)}
         />
       )}
 
-      {/* Typing indicator */}
       {isLoading && (
         <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            paddingHorizontal: 16,
-            paddingVertical: 8,
-            gap: 8,
-          }}
+          accessibilityLiveRegion="polite"
+          style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.sm }}
         >
           <ActivityIndicator size="small" color={colors.brand.primary} />
-          <Text style={{ color: colors.text.secondary, fontSize: 12 }}>
-            Coach está pensando...
-          </Text>
+          <AppText variant="caption" tone="secondary">
+            El Coach está pensando…
+          </AppText>
         </View>
       )}
 
-      {/* Input */}
-      <View
-        style={{
-          backgroundColor: colors.bg.surface1,
-          borderTopWidth: 1,
-          borderTopColor: colors.border.subtle,
-          paddingHorizontal: 12,
-          paddingVertical: 10,
-          paddingBottom: 14,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
-          <TextInput
-            style={{
-              flex: 1,
-              backgroundColor: colors.bg.surface2,
-              borderRadius: 20,
-              paddingHorizontal: 16,
-              paddingVertical: 10,
-              fontSize: 15,
-              minHeight: 48,
-              maxHeight: 100,
-              color: colors.text.primary,
-            }}
-            placeholder={offline ? 'El Coach necesita conexión' : 'Dime qué necesitas...'}
-            placeholderTextColor={colors.text.tertiary}
-            value={input}
-            onChangeText={setInput}
-            multiline
-            editable={!blocked}
-            onSubmitEditing={handleSend}
-            blurOnSubmit={false}
-          />
-          <TouchableOpacity
-            onPress={handleSend}
-            disabled={blocked || !input.trim()}
-            accessibilityRole="button"
-            accessibilityLabel="Enviar mensaje"
-            style={{
-              backgroundColor: blocked || !input.trim() ? colors.bg.surface3 : colors.brand.primary,
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <Text style={{ color: blocked || !input.trim() ? colors.text.tertiary : colors.on.brand, fontSize: 18, fontWeight: '700' }}>↑</Text>
-          </TouchableOpacity>
+      {offline ? (
+        <CoachOffline onToday={() => navigation.navigate('HoyTab')} onGoals={() => navigation.navigate('MetasTab')} />
+      ) : (
+        <View
+          style={{
+            backgroundColor: colors.bg.surface1,
+            borderTopWidth: 1,
+            borderTopColor: colors.border.subtle,
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            paddingBottom: spacing.md,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm }}>
+            <TextInput
+              style={{
+                flex: 1,
+                backgroundColor: colors.bg.surface2,
+                borderRadius: 24,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                fontSize: 16,
+                minHeight: 48,
+                maxHeight: 120,
+                color: colors.text.primary,
+              }}
+              placeholder="Escríbele al Coach…"
+              placeholderTextColor={colors.text.tertiary}
+              accessibilityLabel="Mensaje para el Coach"
+              value={input}
+              onChangeText={setInput}
+              multiline
+              editable={!blocked}
+              onSubmitEditing={() => send(input)}
+              blurOnSubmit={false}
+            />
+            <Pressable
+              onPress={() => send(input)}
+              disabled={!canSend}
+              accessibilityRole="button"
+              accessibilityLabel="Enviar mensaje"
+              accessibilityState={{ disabled: !canSend }}
+              style={{
+                backgroundColor: canSend ? colors.brand.primary : colors.bg.surface3,
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                justifyContent: 'center',
+                alignItems: 'center',
+              }}
+            >
+              <Ionicons name="arrow-up" size={22} color={canSend ? colors.on.brand : colors.text.tertiary} />
+            </Pressable>
+          </View>
         </View>
-      </View>
+      )}
     </KeyboardAvoidingView>
   );
 }

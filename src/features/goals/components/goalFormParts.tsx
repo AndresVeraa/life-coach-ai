@@ -1,11 +1,12 @@
-import React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import React, { useState } from 'react';
+import { Platform, Pressable, ScrollView, View } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme/ThemeContext';
 import { AppText, AREA_ICONS, type IconName } from '@/shared/ui';
 import { CATEGORIES, CATEGORY_CONFIG, type Category } from '@/features/tasks/tasks.store';
 import { ChoiceChip } from '@/features/home/components/formParts';
-import type { DateKey } from '@/shared/utils/date';
+import { parseDateKey, toLocalDateKey, type DateKey } from '@/shared/utils/date';
 import { DAY_SHORT, TARGET_PRESETS, presetDate, targetDateText } from '../goalsView';
 
 /** Nombre corto del área ("Cuidado Personal" → "Cuidado") para chips */
@@ -125,12 +126,18 @@ export function TargetDatePicker({
   value,
   onChange,
   today,
+  allowExact,
 }: {
   value: DateKey | null;
   onChange: (d: DateKey | null) => void;
   today: DateKey;
+  /** Ofrece "Elegir día exacto" con el calendario del teléfono (al editar una meta) */
+  allowExact?: boolean;
 }) {
   const { spacing } = useTheme();
+  const [pickerOpen, setPickerOpen] = useState(false);
+  // El calendario nativo no existe en web
+  const canPickExact = allowExact && Platform.OS !== 'web';
   const presets = TARGET_PRESETS.map((p) => ({ label: p.label, date: presetDate(p.months, today) }));
   const custom = value && !presets.some((p) => p.date === value) ? value : null;
   const text = targetDateText(value, today);
@@ -149,7 +156,27 @@ export function TargetDatePicker({
             accessibilityLabel={p.date ? `${p.label}, ${targetDateText(p.date, today)!.absolute}` : p.label}
           />
         ))}
+        {canPickExact ? (
+          <IconChip
+            icon="calendar-outline"
+            label="Elegir día exacto"
+            selected={false}
+            role="button"
+            onPress={() => setPickerOpen(true)}
+          />
+        ) : null}
       </View>
+      {pickerOpen ? (
+        <DateTimePicker
+          mode="date"
+          value={parseDateKey(value ?? today)}
+          minimumDate={parseDateKey(today)}
+          onChange={(event, date) => {
+            setPickerOpen(false);
+            if (event.type === 'set' && date) onChange(toLocalDateKey(date));
+          }}
+        />
+      ) : null}
       {text ? (
         <AppText variant="caption" tone="secondary" style={{ marginTop: spacing.sm }} accessibilityLiveRegion="polite">
           {`${text.relative} · ${text.absolute}`}

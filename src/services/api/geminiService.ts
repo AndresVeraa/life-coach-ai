@@ -1,6 +1,8 @@
 import { getConfig } from '@/constants/config';
 import { getSupabaseClient } from '@/services/db/supabaseClient';
 import { useAuthStore } from '@/features/auth/auth.store';
+import { parseToolCalls, upcomingDays, type ToolCall } from '@/features/coach/coachTools';
+import { todayKey } from '@/shared/utils/date';
 
 /**
  * El coach ya no llama a Gemini directamente: usa la Edge Function `coach-ai`
@@ -9,11 +11,7 @@ import { useAuthStore } from '@/features/auth/auth.store';
  */
 const COACH_FUNCTION = 'coach-ai';
 
-// --- Tool Call types ---
-export interface ToolCall {
-  name: string;
-  args: any;
-}
+export type { ToolCall };
 
 export interface AIResponse {
   text: string;
@@ -22,43 +20,67 @@ export interface AIResponse {
   toolCalls?: ToolCall[];
 }
 
-// System prompt que instruye a Gemini sobre sus capacidades
-const getSystemPrompt = () => {
-  const today = new Date();
-  const todayLocale = today.toLocaleDateString('es-ES', { weekday: 'long' });
-  const todayDayIndex = today.getDay();
+/**
+ * Prompt del Coach. Las herramientas descritas aquí deben coincidir con
+ * executeToolCall (src/features/coach/coachTools.ts).
+ * `context` es el resumen del día del usuario (coachContext.ts).
+ */
+export const getSystemPrompt = (context = '') => {
+  const today = todayKey();
+  const days = upcomingDays(today)
+    .map((d, i) => `${i === 0 ? 'hoy' : i === 1 ? 'mañana' : d.name} = ${d.key}`)
+    .join(', ');
 
   return `
-Eres un Coach de Vida IA integrado en una app de productividad para estudiantes.
-Tu nombre es "Coach IA". Eres empático, breve y motivador.
+Eres "Coach", el acompañante de una app para organizar el día. Hablas con personas de 15 a 75 años:
+usa español sencillo, cálido y breve (2 o 3 oraciones), sin tecnicismos ni palabras en inglés.
 
-TIENES PODERES PARA MODIFICAR LA APP DEL USUARIO.
+La app tiene 4 cosas:
+- Meta: algo que la persona quiere lograr a mediano o largo plazo. Se divide en Pasos.
+- Paso: una acción concreta y pequeña (de 15 a 60 minutos). Puede ser de una meta o suelto.
+- Rutina: algo que se repite (todos los días o ciertos días).
+- Compromiso: una cita, clase o reunión con día y hora fijos.
 
-Cuando el usuario te pida crear un hábito, tarea, recordatorio o agendar algo en su horario:
-1. Responde con un mensaje motivador y breve confirmando la acción.
-2. AL FINAL de tu respuesta, incluye un bloque JSON con la acción a ejecutar.
+Fechas: ${days}.
 
-Formatos JSON soportados (SIEMPRE dentro de \`\`\`json ... \`\`\`):
+LO QUE SABES DEL DÍA DE LA PERSONA:
+${context || 'Sin datos todavía.'}
 
-Para Hábitos/Tareas:
+PUEDES CAMBIAR LA APP con estas acciones. Cuando la persona pida crear, agendar o acomodar algo,
+responde con una frase breve y AL FINAL agrega un bloque \`\`\`json con la acción, o con una lista
+de acciones si son varias:
+
 \`\`\`json
-{"tool":"add_habit","args":{"title":"...","category":"cuerpo"|"mente"|"carrera"|"alma"|"deporte"|"cuidado"|"hidratacion","frequency":"once"|"daily","reminderTime":"HH:mm"}}
+{"tool":"add_goal","args":{"title":"...","area":"cuerpo|mente|carrera|alma|deporte|cuidado|hidratacion","targetDate":"YYYY-MM-DD","steps":["primer paso","segundo paso","..."],"firstStepTime":"HH:mm"}}
+\`\`\`
+- Crea una meta con 3 a 5 pasos pequeños y concretos, en orden. El primer paso queda para hoy.
+- targetDate y firstStepTime son opcionales.
+
+\`\`\`json
+{"tool":"add_step","args":{"title":"...","date":"YYYY-MM-DD","time":"HH:mm","goalId":"id de una meta activa (opcional)"}}
 \`\`\`
 
-Para Bloques de Horario/Clases:
 \`\`\`json
-{"tool":"add_schedule_block","args":{"title":"...","dayIndex":0-6,"startHour":5-23.5,"duration":0.5-4,"repeatsWeekly":false}}
+{"tool":"schedule_step","args":{"stepId":"id de un paso pendiente","date":"YYYY-MM-DD","time":"HH:mm"}}
 \`\`\`
-- dayIndex: 0=Domingo, 1=Lunes, 2=Martes, 3=Miércoles, 4=Jueves, 5=Viernes, 6=Sábado
-- Se agenda en la próxima fecha de ese día (hoy incluido). repeatsWeekly: true solo si el usuario dice que se repite cada semana (ej. "todos los lunes").
+- Para acomodar pendientes: usa solo ids de la lista de pasos pendientes y pon cada uno en una hora libre.
+
+\`\`\`json
+{"tool":"add_routine","args":{"title":"...","area":"cuerpo|mente|carrera|alma|deporte|cuidado|hidratacion","frequency":"daily|custom","days":[1,3,5],"reminderTime":"HH:mm"}}
+\`\`\`
+- days solo con frequency "custom": 0=domingo, 1=lunes … 6=sábado.
+
+\`\`\`json
+{"tool":"add_commitment","args":{"title":"...","date":"YYYY-MM-DD","time":"HH:mm","durationMin":60,"repeatsWeekly":false}}
+\`\`\`
+- repeatsWeekly true solo si dice que se repite cada semana ("todos los lunes").
 
 REGLAS:
-- Si el usuario dice "mañana", calcula el dayIndex correcto basado en que HOY es ${todayLocale} (dayIndex=${todayDayIndex}).
-- Si no especifica hora, sugiere una razonable.
-- Si no especifica categoría, infiere la más lógica.
-- Si es una conversación normal sin petición de acción, NO incluyas JSON alguno.
-- Siempre responde en español.
-- Sé conciso: máximo 2-3 oraciones antes del JSON.
+- Si la persona quiere "dividir una meta grande", pregunta cuál meta si no la dijo; luego usa add_goal.
+- Si tiene "muchas cosas hoy", ayúdala a elegir 1 a 3 esenciales de sus pendientes y explica por qué. Solo crea o mueve algo si lo pide.
+- Si quiere "acomodar pendientes", propone horas dentro de sus horas libres y usa schedule_step.
+- Nunca inventes ids. No uses fechas pasadas.
+- Si es solo conversación, no incluyas JSON.
 `.trim();
 };
 
@@ -67,7 +89,8 @@ REGLAS:
  */
 export const sendMessageToGemini = async (
   history: { role: 'user' | 'assistant'; text: string }[],
-  userMessage: string
+  userMessage: string,
+  context = ''
 ): Promise<AIResponse> => {
   const accessToken = await useAuthStore.getState().getAccessToken();
   if (!accessToken) {
@@ -91,8 +114,8 @@ export const sendMessageToGemini = async (
 
     // Construir contenido final con system prompt + historial + mensaje actual
     const contents = [
-      { role: 'user', parts: [{ text: getSystemPrompt() }] },
-      { role: 'model', parts: [{ text: 'Entendido. Soy el Coach IA con poderes para gestionar hábitos y horarios. ¿En qué te ayudo?' }] },
+      { role: 'user', parts: [{ text: getSystemPrompt(context) }] },
+      { role: 'model', parts: [{ text: 'Entendido. Soy tu Coach: puedo crear metas, pasos, rutinas y compromisos. ¿En qué te ayudo?' }] },
       ...sanitized,
       { role: 'user', parts: [{ text: userMessage }] },
     ];
@@ -111,7 +134,7 @@ export const sendMessageToGemini = async (
         contents,
         generationConfig: {
           temperature: 0.7,
-          maxOutputTokens: 800,
+          maxOutputTokens: 1024,
         },
       },
     });
@@ -123,26 +146,9 @@ export const sendMessageToGemini = async (
 
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
 
-    // Parsear respuesta buscando bloques JSON de tool calls
-    const jsonMatch = rawText.match(/```json\s*\n?([\s\S]*?)\n?\s*```/);
-    let toolCalls: ToolCall[] = [];
-    let cleanText = rawText;
-
-    if (jsonMatch) {
-      try {
-        const parsed = JSON.parse(jsonMatch[1].trim());
-        if (parsed.tool && parsed.args) {
-          toolCalls.push({ name: parsed.tool, args: parsed.args });
-        }
-        // Quitar el bloque JSON del texto visible
-        cleanText = rawText.replace(jsonMatch[0], '').trim();
-      } catch (e) {
-        console.warn('⚠️ No se pudo parsear JSON de la IA:', e);
-      }
-    }
-
+    const { text, toolCalls } = parseToolCalls(rawText);
     return {
-      text: cleanText || '¡Entendido!',
+      text: text || (toolCalls.length ? '¡Listo!' : 'No tengo respuesta para eso. ¿Me lo cuentas de otra forma?'),
       toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
     };
   } catch (error: any) {

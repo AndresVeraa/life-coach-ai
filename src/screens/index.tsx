@@ -14,7 +14,7 @@ import {
   Pressable,
   Switch,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useScheduleStore, SCHEDULE_COLORS } from '../store/schedule.store';
 import type { ScheduleBlock, BlockNote } from '../store/schedule.store';
@@ -25,7 +25,7 @@ import { useUniversityStore, useDaysUntilNextEvaluation } from '../features/agen
 import { useTheme } from '@/theme/ThemeContext';
 import type { ColorPalette } from '@/theme/tokens';
 import { useToday } from '@/shared/hooks/useToday';
-import { addDaysToKey, isSameLocalDay, parseDateKey } from '@/shared/utils/date';
+import { addDaysToKey, diffDaysKeys, isDateKey, isSameLocalDay, parseDateKey, type DateKey } from '@/shared/utils/date';
 import { blocksForDate, isBlockDoneOn } from '@/features/home/commitments';
 import { ACTIONS, CONCEPTS } from '@/shared/copy/vocabulary';
 import { buildDayAgenda, dayProgress, minToHHmm, pickNow, type DayItem } from '@/features/home/dayAgenda';
@@ -90,6 +90,9 @@ type TimelineItem = TimeSpan &
     | { kind: 'task'; key: string; item: DayItem }
     | { kind: 'prep'; key: string; title: string; color: string }
   );
+
+/** Parámetros de la pestaña Hoy: abrir en un día de esta semana (p. ej. desde el Coach) */
+export type HoyTabParams = { date?: DateKey } | undefined;
 
 export default function Home() {
   const { colors, isDark } = useTheme();
@@ -166,6 +169,18 @@ export default function Home() {
 
   // Navegación
   const navigation = useNavigation<NavigationProp>();
+  const route = useRoute<RouteProp<{ HoyTab: HoyTabParams }, 'HoyTab'>>();
+  const routeDate = route.params?.date;
+
+  // "Ver en Hoy" desde el Coach: mostrar ese día si cae en esta semana
+  useEffect(() => {
+    if (!routeDate) return;
+    if (isDateKey(routeDate)) {
+      const idx = todayIndex + diffDaysKeys(todayKeyStr, routeDate);
+      if (idx >= 0 && idx <= 6) setSelectedDay(idx);
+    }
+    navigation.setParams({ date: undefined });
+  }, [routeDate, todayIndex, todayKeyStr, navigation]);
   
   // Universidad - Clases y estadísticas
   const clasesDelDia = useClasesParaTimeline(selectedDay);
