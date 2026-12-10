@@ -25,7 +25,8 @@
     "update:preview": "eas update --channel preview",
     "update:production": "eas update --channel production",
     "credentials:android": "eas credentials --platform android",
-    "credentials:ios": "eas credentials --platform ios"
+    "credentials:ios": "eas credentials --platform ios",
+    "test": "jest"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -71,5 +72,18 @@
     "jest-expo": "~54.0.18",
     "typescript": "~5.9.2"
   },
-  "private": true
+  "private": true,
+  "jest": {
+    "preset": "jest-expo",
+    "globalSetup": "./jest.global-setup.js",
+    "setupFiles": [
+      "./jest.setup.js"
+    ],
+    "testMatch": [
+      "**/__tests__/**/*.test.ts?(x)"
+    ],
+    "moduleNameMapper": {
+      "^@/(.*)$": "<rootDir>/src/$1"
+    }
+  }
 }
