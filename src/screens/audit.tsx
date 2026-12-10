@@ -52,6 +52,8 @@ export default function Audit() {
   const [range, setRange] = useState<TimeRange>('day');
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState(0);
+  // Hora real de inicio: el tiempo sigue contando aunque la app pase a segundo plano
+  const startedAtRef = useRef<number | null>(null);
   const [focusCategory, setFocusCategory] = useState('Estudio');
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -74,9 +76,11 @@ export default function Audit() {
   // ── Timer logic ──
   useEffect(() => {
     if (timerRunning) {
-      timerRef.current = setInterval(() => {
-        setTimerSeconds((s) => s + 1);
-      }, 1000);
+      const tick = () => {
+        if (startedAtRef.current) setTimerSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000));
+      };
+      tick();
+      timerRef.current = setInterval(tick, 1000);
     } else if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -87,13 +91,21 @@ export default function Audit() {
   }, [timerRunning]);
 
   const startTimer = useCallback(() => {
+    startedAtRef.current = Date.now();
     setTimerSeconds(0);
     setTimerRunning(true);
   }, []);
 
   const stopTimer = useCallback(() => {
     setTimerRunning(false);
-    const minutes = Math.max(1, Math.round(timerSeconds / 60));
+    const elapsed = startedAtRef.current ? (Date.now() - startedAtRef.current) / 1000 : timerSeconds;
+    startedAtRef.current = null;
+    if (elapsed < 60) {
+      Alert.alert('Sesión muy corta', 'Las sesiones de menos de 1 minuto no se guardan.');
+      setTimerSeconds(0);
+      return;
+    }
+    const minutes = Math.round(elapsed / 60);
     addEntry({
       timestamp: Date.now(),
       type: 'focus',
@@ -103,13 +115,14 @@ export default function Audit() {
     Vibration.vibrate(200);
     Alert.alert(
       '🎯 Sesión Registrada',
-      `${formatMinutes(minutes)} de ${focusCategory} añadidos a tu score.`,
+      `${formatMinutes(minutes)} de ${focusCategory} guardados en tu historial.`,
       [{ text: 'OK' }]
     );
     setTimerSeconds(0);
   }, [timerSeconds, focusCategory, addEntry]);
 
   const cancelTimer = useCallback(() => {
+    startedAtRef.current = null;
     setTimerRunning(false);
     setTimerSeconds(0);
   }, []);
@@ -143,8 +156,11 @@ export default function Audit() {
   }, [entries]);
 
   // Score color
-  const scoreColor = stats.score >= 70 ? colors.success.text : stats.score >= 40 ? colors.warning.text : colors.danger.text;
-  const scoreBg = stats.score >= 70 ? colors.success.soft : stats.score >= 40 ? colors.warning.soft : colors.danger.soft;
+  const score = stats.score;
+  const scoreColor =
+    score === null ? colors.text.secondary : score >= 70 ? colors.success.text : score >= 40 ? colors.warning.text : colors.danger.text;
+  const scoreBg =
+    score === null ? colors.bg.surface2 : score >= 70 ? colors.success.soft : score >= 40 ? colors.warning.soft : colors.danger.soft;
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg.base }]}>
@@ -194,12 +210,18 @@ export default function Audit() {
             ⚡ Productivity Score
           </Text>
           <View style={[styles.scoreBadge, { backgroundColor: scoreBg }]}>
-            <Text style={[styles.scoreText, { color: scoreColor }]}>{stats.score}</Text>
+            <Text
+              style={[styles.scoreText, { color: scoreColor }]}
+              accessibilityLabel={score === null ? 'Sin puntuación todavía' : `Puntuación ${score} de 100`}
+            >
+              {score === null ? '—' : score}
+            </Text>
           </View>
           <Text style={{ fontSize: 12, color: colors.text.secondary, marginTop: 6 }}>
-            {stats.score >= 80 ? '🔥 ¡Imparable!' :
-             stats.score >= 60 ? '💪 Vas bien' :
-             stats.score >= 40 ? '⚠️ Puedes mejorar' : '🚨 ¡Modo alerta!'}
+            {score === null ? 'Sin datos aún: registra una sesión de enfoque' :
+             score >= 80 ? '🔥 ¡Imparable!' :
+             score >= 60 ? '💪 Vas bien' :
+             score >= 40 ? '⚠️ Puedes mejorar' : '🚨 ¡Modo alerta!'}
           </Text>
 
           {/* Mini stats */}
@@ -356,7 +378,9 @@ export default function Audit() {
             💡 Insight
           </Text>
           <Text style={{ fontSize: 12, color: colors.danger.text, marginTop: 4, lineHeight: 17 }}>
-            {stats.score >= 70
+            {score === null
+              ? 'Usa el Modo Enfoque para registrar tu primera sesión y ver tu puntuación.'
+              : score >= 70
               ? 'Estás en la zona. Cada sesión de enfoque te acerca a tu mejor versión.'
               : stats.lostTime > stats.focusTime
               ? `"${stats.topDistraction}" te está costando más tiempo del que crees. Intenta bloquearlo 1 hora.`

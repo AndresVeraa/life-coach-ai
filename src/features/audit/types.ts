@@ -18,7 +18,8 @@ export interface AuditEntry {
 }
 
 export interface AuditStats {
-  score: number;
+  /** % de tiempo en enfoque; null si aún no hay registros en el periodo */
+  score: number | null;
   focusTime: number;
   lostTime: number;
   topDistraction: string;
@@ -105,6 +106,7 @@ export const DISTRACTION_CATEGORIES: Record<
 export const FOCUS_CATEGORIES = [
   { label: 'Estudio', emoji: '📚' },
   { label: 'Trabajo', emoji: '💼' },
+  { label: 'Metas', emoji: '🎯' },
   { label: 'Lectura', emoji: '📖' },
   { label: 'Proyecto', emoji: '🚀' },
   { label: 'Ejercicio', emoji: '🏋️' },

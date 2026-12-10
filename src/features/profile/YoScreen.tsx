@@ -5,7 +5,6 @@ import {
   ScrollView,
   Pressable,
   Modal,
-  Platform,
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
@@ -19,6 +18,7 @@ import type { ColorPalette } from '@/theme/tokens';
 import { useAuth } from '@/features/auth/hooks/useAuth';
 import { cloudSync } from '@/services/sync/cloudSync';
 import { ScreenHeader } from '@/shared/ui/ScreenHeader';
+import { isUsageStatsAvailable } from '@/services/deviceUsage/DeviceUsageModule';
 
 export type YoStackParamList = {
   YoHome: undefined;
@@ -100,7 +100,8 @@ export const YoScreen = () => {
         {/* 2. Mi bienestar */}
         <Section title="Mi bienestar" colors={colors}>
           <Row icon="moon-outline" title="Salud" subtitle="Sueño y energía" onPress={() => navigation.navigate('Health')} colors={colors} />
-          {Platform.OS === 'android' && (
+          {/* Solo si el build trae el módulo nativo de uso (si no, no hay datos reales) */}
+          {isUsageStatsAvailable() && (
             <Row icon="stats-chart-outline" title="Analítica" subtitle="Tiempo de pantalla" onPress={() => navigation.navigate('Analytics')} colors={colors} />
           )}
           <Row icon="eye-off-outline" title="Auditoría de distracciones" subtitle="Registra lo que te distrae" onPress={() => navigation.navigate('Audit')} colors={colors} isLast />

@@ -3,6 +3,14 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns';
 import { AuditEntry, AuditState, AuditStats } from './types';
+import { newId } from '@/shared/utils/id';
+
+/** % del tiempo registrado que fue enfoque. Sin registros no hay puntuación (null). */
+export function computeProductivityScore(focusMinutes: number, lostMinutes: number): number | null {
+  const total = focusMinutes + lostMinutes;
+  if (!(total > 0)) return null;
+  return Math.round((focusMinutes / total) * 100);
+}
 
 export const useAuditStore = create<AuditState>()(
   persist(
@@ -11,7 +19,7 @@ export const useAuditStore = create<AuditState>()(
 
       addEntry: (entry) =>
         set((state) => ({
-          entries: [{ ...entry, id: Date.now().toString() }, ...state.entries],
+          entries: [{ ...entry, id: newId() }, ...state.entries],
         })),
 
       removeEntry: (id) =>
@@ -51,11 +59,7 @@ export const useAuditStore = create<AuditState>()(
           .reduce((acc, curr) => acc + curr.durationMinutes, 0);
 
         // 2. Productivity Score
-        const totalTime = focusTime + lostTime;
-        let score = 100;
-        if (totalTime > 0) {
-          score = Math.round((focusTime / totalTime) * 100);
-        }
+        const score = computeProductivityScore(focusTime, lostTime);
 
         // 3. Top distraction category
         const distractionCounts: Record<string, number> = {};
