@@ -40,6 +40,11 @@ const SUBJECT_TYPES: { id: SubjectType; label: string; icon: string }[] = [
   { id: 'laboratorio', label: 'Laboratorio', icon: '🧪' },
 ];
 
+/** Nombre completo del día para lector de pantalla */
+const DAY_NAMES_A11Y: Record<string, string> = {
+  lunes: 'Lunes', martes: 'Martes', miercoles: 'Miércoles', jueves: 'Jueves', viernes: 'Viernes', sabado: 'Sábado', domingo: 'Domingo',
+};
+
 const DAY_OPTIONS: { id: DayOfWeek; label: string }[] = [
   { id: 'lunes', label: 'Lun' },
   { id: 'martes', label: 'Mar' },
@@ -216,7 +221,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
     <View key={index} style={styles.sessionCard}>
       <View style={styles.sessionHeader}>
         <Text style={styles.sessionTitle}>Sesión {index + 1}</Text>
-        <TouchableOpacity onPress={() => removeSession(index)} style={styles.sessionDelete}>
+        <TouchableOpacity onPress={() => removeSession(index)} style={styles.sessionDelete} accessibilityRole="button" accessibilityLabel={`Quitar horario ${index + 1}`}>
           <Text style={styles.sessionDeleteText}>🗑️</Text>
         </TouchableOpacity>
       </View>
@@ -228,6 +233,9 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
           <TouchableOpacity
             key={day.id}
             onPress={() => updateSession(index, 'day', day.id)}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: session.day === day.id }}
+            accessibilityLabel={DAY_NAMES_A11Y[day.id] ?? day.label}
             style={[
               styles.dayChip,
               session.day === day.id && styles.dayChipActive,
@@ -252,6 +260,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
             value={session.startTime}
             onChangeText={(v) => updateSession(index, 'startTime', v)}
             placeholder="08:00"
+            accessibilityLabel="Hora de inicio"
             placeholderTextColor={T.colors.textSecondary}
             keyboardType="numbers-and-punctuation"
           />
@@ -263,6 +272,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
             value={session.endTime}
             onChangeText={(v) => updateSession(index, 'endTime', v)}
             placeholder="10:00"
+            accessibilityLabel="Hora de fin"
             placeholderTextColor={T.colors.textSecondary}
             keyboardType="numbers-and-punctuation"
           />
@@ -277,6 +287,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
           value={session.classroom || ''}
           onChangeText={(v) => updateSession(index, 'classroom', v)}
           placeholder="Ej: A-301"
+          accessibilityLabel="Salón (opcional)"
           placeholderTextColor={T.colors.textSecondary}
         />
       </View>
@@ -301,11 +312,11 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
 
         {/* Header */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
+          <TouchableOpacity onPress={handleClose} style={styles.closeButton} accessibilityRole="button" accessibilityLabel="Cerrar sin guardar">
             <Text style={styles.closeButtonText}>✕</Text>
           </TouchableOpacity>
           <Text style={styles.headerTitle}>{isEditing ? 'Editar Materia' : 'Nueva Materia'}</Text>
-          <TouchableOpacity onPress={handleSubmit} activeOpacity={0.8}>
+          <TouchableOpacity onPress={handleSubmit} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel={isEditing ? 'Guardar cambios de la materia' : 'Guardar materia'}>
             <LinearGradient
               colors={[colors.brand.primary, colors.brand.accent]}
               start={{ x: 0, y: 0 }}
@@ -326,6 +337,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
               value={code}
               onChangeText={setCode}
               placeholder="Ej: MAT301"
+              accessibilityLabel="Código de la materia"
               placeholderTextColor={colors.text.secondary}
               autoCapitalize="characters"
               maxLength={10}
@@ -340,6 +352,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
               value={name}
               onChangeText={setName}
               placeholder="Ej: Cálculo Diferencial"
+              accessibilityLabel="Nombre de la materia"
               placeholderTextColor={colors.text.secondary}
               maxLength={50}
             />
@@ -353,6 +366,9 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
                 <TouchableOpacity
                   key={c}
                   onPress={() => setCredits(c.toString())}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: credits === c.toString() }}
+                  accessibilityLabel={`${c} ${c === 1 ? 'crédito' : 'créditos'}`}
                   style={[
                     styles.creditChip,
                     credits === c.toString() && styles.creditChipActive,
@@ -380,6 +396,9 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
                   <TouchableOpacity
                     key={t.id}
                     onPress={() => setType(t.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`Tipo ${t.label}`}
                     style={[
                       styles.typeCard,
                       isSelected && { borderColor: typeTheme.text, backgroundColor: typeTheme.bg },
@@ -406,6 +425,9 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
                 <TouchableOpacity
                   key={c}
                   onPress={() => setColor(c)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: color === c }}
+                  accessibilityLabel={`Color ${PREDEFINED_COLORS.indexOf(c) + 1} de ${PREDEFINED_COLORS.length}`}
                   style={[styles.colorCircle, { backgroundColor: c }]}
                 >
                   {color === c && <Text style={styles.colorCheck}>✓</Text>}
@@ -422,6 +444,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
               value={professor}
               onChangeText={setProfessor}
               placeholder="Nombre del profesor"
+              accessibilityLabel="Profesor (opcional)"
               placeholderTextColor={T.colors.textSecondary}
             />
           </View>
@@ -430,7 +453,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
           <View style={styles.inputGroup}>
             <View style={styles.sessionsHeader}>
               <Text style={styles.inputLabel}>Horario de clases *</Text>
-              <TouchableOpacity onPress={addSession} style={styles.addSessionButton}>
+              <TouchableOpacity onPress={addSession} style={styles.addSessionButton} accessibilityRole="button" accessibilityLabel="Agregar otro horario">
                 <Text style={styles.addSessionIcon}>+</Text>
                 <Text style={styles.addSessionText}>Agregar</Text>
               </TouchableOpacity>
@@ -446,6 +469,7 @@ export const AddSubjectModal = ({ visible, onClose, editSubject }: AddSubjectMod
               value={notes}
               onChangeText={setNotes}
               placeholder="Notas adicionales..."
+              accessibilityLabel="Notas (opcional)"
               placeholderTextColor={T.colors.textSecondary}
               multiline
               numberOfLines={3}
@@ -522,8 +546,8 @@ const makeStyles = (T: UniversidadTheme) =>
     borderBottomColor: T.colors.glassBorder,
   },
   closeButton: {
-    width: 36,
-    height: 36,
+    width: 48,
+    height: 48,
     borderRadius: T.borderRadius.md,
     backgroundColor: T.colors.glassBg,
     alignItems: 'center',
@@ -539,6 +563,8 @@ const makeStyles = (T: UniversidadTheme) =>
     color: T.colors.textPrimary,
   },
   saveButton: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: T.spacing.lg,
     paddingVertical: T.spacing.sm,
     borderRadius: T.borderRadius.md,
@@ -567,6 +593,7 @@ const makeStyles = (T: UniversidadTheme) =>
     marginBottom: T.spacing.sm,
   },
   textInput: {
+    minHeight: 48,
     backgroundColor: T.colors.surface,
     borderWidth: 1,
     borderColor: T.colors.glassBorder,
@@ -583,6 +610,7 @@ const makeStyles = (T: UniversidadTheme) =>
   // Credits
   creditsRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: T.spacing.sm,
   },
   creditChip: {
@@ -615,6 +643,7 @@ const makeStyles = (T: UniversidadTheme) =>
     gap: T.spacing.sm,
   },
   typeCard: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: T.spacing.md,
@@ -640,8 +669,8 @@ const makeStyles = (T: UniversidadTheme) =>
     gap: T.spacing.md,
   },
   colorCircle: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
@@ -660,6 +689,7 @@ const makeStyles = (T: UniversidadTheme) =>
     marginBottom: T.spacing.sm,
   },
   addSessionButton: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: T.spacing.md,
@@ -696,6 +726,10 @@ const makeStyles = (T: UniversidadTheme) =>
     color: T.colors.textPrimary,
   },
   sessionDelete: {
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
     padding: T.spacing.xs,
   },
   sessionDeleteText: {
@@ -708,6 +742,8 @@ const makeStyles = (T: UniversidadTheme) =>
     marginBottom: T.spacing.md,
   },
   dayChip: {
+    minHeight: 44,
+    justifyContent: 'center',
     paddingHorizontal: T.spacing.md,
     paddingVertical: T.spacing.sm,
     borderRadius: T.borderRadius.md,

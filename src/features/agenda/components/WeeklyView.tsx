@@ -163,6 +163,8 @@ export const WeeklyView = () => {
         key={block.id}
         onPress={() => handleBlockPress(block)}
         onLongPress={() => !isClass && handleBlockPress(block)}
+        accessibilityRole="button"
+        accessibilityLabel={`${isClass ? 'Clase' : 'Estudio'}: ${subject.name}, ${block.day}`}
         style={[
           styles.eventBlock,
           {
@@ -214,7 +216,7 @@ export const WeeklyView = () => {
     <View style={styles.container}>
       {/* Header de navegación */}
       <View style={styles.navHeader}>
-        <TouchableOpacity onPress={() => navigateWeek('prev')} style={styles.navButton}>
+        <TouchableOpacity onPress={() => navigateWeek('prev')} style={styles.navButton} accessibilityRole="button" accessibilityLabel="Semana anterior">
           <Text style={styles.navArrow}>‹</Text>
         </TouchableOpacity>
         
@@ -225,14 +227,14 @@ export const WeeklyView = () => {
           </Text>
         </View>
 
-        <TouchableOpacity onPress={() => navigateWeek('next')} style={styles.navButton}>
+        <TouchableOpacity onPress={() => navigateWeek('next')} style={styles.navButton} accessibilityRole="button" accessibilityLabel="Semana siguiente">
           <Text style={styles.navArrow}>›</Text>
         </TouchableOpacity>
       </View>
 
       {/* Botón generar plan IA */}
       {subjects.length > 0 && (
-        <TouchableOpacity onPress={handleGeneratePlan} activeOpacity={0.8}>
+        <TouchableOpacity onPress={handleGeneratePlan} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Generar plan de estudio con IA">
           <LinearGradient
             colors={[colors.brand.primary, colors.brand.accent]}
             start={{ x: 0, y: 0 }}
@@ -312,6 +314,8 @@ export const WeeklyView = () => {
           style={styles.modalOverlay}
           activeOpacity={1}
           onPress={() => setSelectedBlock(null)}
+          accessibilityRole="button"
+          accessibilityLabel="Cerrar"
         >
           <View style={styles.modalContent}>
             {selectedBlock && (() => {
@@ -355,6 +359,9 @@ export const WeeklyView = () => {
                         markBlockCompleted(selectedBlock.id);
                         setSelectedBlock(null);
                       }}
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: !!selectedBlock.isCompleted }}
+                      accessibilityLabel="Marcar completado"
                       style={[
                         styles.modalActionButton,
                         selectedBlock.isCompleted && styles.modalActionButtonActive,
@@ -370,6 +377,8 @@ export const WeeklyView = () => {
 
                     <TouchableOpacity
                       onPress={handleDeleteBlock}
+                      accessibilityRole="button"
+                      accessibilityLabel="Eliminar bloque de estudio"
                       style={[styles.modalActionButton, styles.modalDeleteButton]}
                     >
                       <Text style={styles.modalActionIcon}>🗑️</Text>
@@ -405,8 +414,8 @@ const makeStyles = (T: UniversidadTheme) =>
     borderBottomColor: T.colors.glassBorder,
   },
   navButton: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: T.borderRadius.md,
     backgroundColor: T.colors.glassBg,
     alignItems: 'center',
@@ -433,6 +442,7 @@ const makeStyles = (T: UniversidadTheme) =>
   
   // AI Button
   aiButton: {
+    minHeight: 48,
     marginHorizontal: T.spacing.lg,
     marginTop: T.spacing.md,
     paddingVertical: T.spacing.md,
@@ -627,6 +637,7 @@ const makeStyles = (T: UniversidadTheme) =>
     gap: T.spacing.sm,
   },
   modalActionButton: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     padding: T.spacing.md,

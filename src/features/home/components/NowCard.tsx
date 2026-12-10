@@ -1,5 +1,5 @@
 import React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme/ThemeContext';
 import { AppText, Button, Card, CONCEPT_ICONS, UI_ICONS } from '@/shared/ui';
@@ -16,7 +16,9 @@ interface Props {
 
 /** "Ahora mismo": una sola cosa, la actual o la siguiente, con Enfocarme y Marcar listo. */
 export function NowCard({ pick, onFocus, onDone, onOpen }: Props) {
-  const { colors, spacing } = useTheme();
+  const { colors, spacing, fontScale } = useTheme();
+  // Con letra grande en pantallas angostas los dos botones pasan a ir uno debajo del otro
+  const actionBasis = Math.round(108 * fontScale);
 
   if (pick.mode === 'calm') {
     return (
@@ -47,7 +49,9 @@ export function NowCard({ pick, onFocus, onDone, onOpen }: Props) {
           : 'Pendiente de hoy';
 
   return (
-    <Card tone="brand" onPress={() => onOpen(item)} accessibilityLabel={`Ahora mismo: ${item.title}. ${eyebrow}`}>
+    // La tarjeta no es un botón: solo lo son Enfocarme, Marcar listo y el título
+    // (que abre el detalle). Así no hay un botón dentro de otro.
+    <Card tone="brand">
       <AppText variant="overline" tone="brand">
         Ahora mismo
       </AppText>
@@ -59,25 +63,33 @@ export function NowCard({ pick, onFocus, onDone, onOpen }: Props) {
           </AppText>
         </View>
       ) : null}
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.xs }}>
-        <Ionicons name={itemIcon(item)} size={22} color={colors.text.primary} style={{ marginTop: 3 }} />
-        <AppText variant="h3" numberOfLines={2} style={{ flex: 1 }}>
-          {item.title}
-        </AppText>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.xs }}>
-        <Ionicons name={UI_ICONS.time} size={14} color={colors.text.secondary} />
-        <AppText variant="caption" tone="secondary" numberOfLines={2} style={{ flex: 1 }}>
-          {eyebrow} · {timeRangeLabel(item)}
-        </AppText>
-      </View>
-      <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
+      <Pressable
+        onPress={() => onOpen(item)}
+        accessibilityRole="button"
+        accessibilityLabel={`Ahora mismo: ${item.title}. ${eyebrow}`}
+        accessibilityHint="Abre el detalle"
+        style={({ pressed }) => ({ minHeight: 48, justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginTop: spacing.xs }}>
+          <Ionicons name={itemIcon(item)} size={22} color={colors.text.primary} style={{ marginTop: 3 }} />
+          <AppText variant="h3" numberOfLines={2} style={{ flex: 1 }}>
+            {item.title}
+          </AppText>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: spacing.xs }}>
+          <Ionicons name={UI_ICONS.time} size={14} color={colors.text.secondary} />
+          <AppText variant="caption" tone="secondary" numberOfLines={2} style={{ flex: 1 }}>
+            {eyebrow} · {timeRangeLabel(item)}
+          </AppText>
+        </View>
+      </Pressable>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.md }}>
         <Button
           label={ACTIONS.focus}
           icon={UI_ICONS.play}
           onPress={() => onFocus(item)}
           accessibilityLabel={`${ACTIONS.focus} en ${item.title}`}
-          style={{ flex: 1 }}
+          style={{ flexGrow: 1, flexBasis: actionBasis }}
         />
         {item.completable ? (
           <Button
@@ -85,7 +97,7 @@ export function NowCard({ pick, onFocus, onDone, onOpen }: Props) {
             variant="secondary"
             onPress={() => onDone(item)}
             accessibilityLabel={`${ACTIONS.markDone}: ${item.title}`}
-            style={{ flex: 1 }}
+            style={{ flexGrow: 1, flexBasis: actionBasis }}
           />
         ) : null}
       </View>

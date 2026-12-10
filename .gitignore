@@ -49,3 +49,6 @@ yarn-error.*
 google-service-account.json
 .env
 .env.*
+
+# IDE (JetBrains / Android Studio)
+.idea/

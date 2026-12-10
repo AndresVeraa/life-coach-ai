@@ -137,6 +137,9 @@ export const CalendarView = () => {
       <TouchableOpacity
         key={`day-${day}`}
         onPress={() => setSelectedDate(isSelected ? null : dateStr)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
+        accessibilityLabel={`${day} de ${MONTHS[currentMonth - 1]}${isToday ? ', hoy' : ''}${hasEval ? ', con evaluación' : ''}${hasClass ? ', con clases' : ''}${hasStudy ? ', con estudio' : ''}`}
         style={[styles.dayContainer, !inPeriod && styles.dayOutOfPeriod]}
       >
         <View style={[
@@ -236,13 +239,13 @@ export const CalendarView = () => {
     <ScrollView style={[styles.container, { backgroundColor: colors.bg.base }]}>
       {/* Header de navegación */}
       <View style={styles.navHeader}>
-        <TouchableOpacity onPress={() => navigateMonth('prev')} style={styles.navButton}>
+        <TouchableOpacity onPress={() => navigateMonth('prev')} style={styles.navButton} accessibilityRole="button" accessibilityLabel="Mes anterior">
           <Text style={styles.navArrow}>‹</Text>
         </TouchableOpacity>
         
         <Text style={styles.navTitle}>{MONTHS[currentMonth - 1]} {currentYear}</Text>
 
-        <TouchableOpacity onPress={() => navigateMonth('next')} style={styles.navButton}>
+        <TouchableOpacity onPress={() => navigateMonth('next')} style={styles.navButton} accessibilityRole="button" accessibilityLabel="Mes siguiente">
           <Text style={styles.navArrow}>›</Text>
         </TouchableOpacity>
       </View>
@@ -327,8 +330,8 @@ const makeStyles = (T: UniversidadTheme) =>
     paddingVertical: T.spacing.md,
   },
   navButton: {
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     borderRadius: T.borderRadius.md,
     backgroundColor: T.colors.glassBg,
     alignItems: 'center',

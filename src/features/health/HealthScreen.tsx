@@ -3,6 +3,7 @@ import {
   Alert,
   Animated,
   Dimensions,
+  useWindowDimensions,
   KeyboardAvoidingView,
   PanResponder,
   Platform,
@@ -19,6 +20,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SleepQuality, SleepRecord, WeeklyPoint, useHealthStore } from './health.store';
 import { useTheme } from '@/theme/ThemeContext';
+import { fs, scaleFontStyles } from '@/theme/fontScale';
 import type { ColorPalette } from '@/theme/tokens';
 import { useToday } from '@/shared/hooks/useToday';
 
@@ -134,8 +136,9 @@ const SwipeableHistoryItem: React.FC<{
   record: SleepRecord;
   onDelete: (id: string) => void;
 }> = ({ record, onDelete }) => {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  // Estilos propios escalados con el Tamaño de letra de Yo
+  const styles = useMemo(() => scaleFontStyles(makeStyles(colors), fontScale), [colors, fontScale]);
   const translateX = useRef(new Animated.Value(0)).current;
 
   const panResponder = useRef(
@@ -212,9 +215,13 @@ const SwipeableHistoryItem: React.FC<{
 };
 
 export const HealthScreen: React.FC = () => {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  // Estilos propios escalados con el Tamaño de letra de Yo
+  const styles = useMemo(() => scaleFontStyles(makeStyles(colors), fontScale), [colors, fontScale]);
   const QUALITY_META = useMemo(() => makeQualityMeta(colors), [colors]);
+  const { width: windowWidth } = useWindowDimensions();
+  // Letra grande o pantalla angosta: una tarjeta por fila, nada se corta
+  const stackStats = fontScale > 1 || windowWidth < 360;
   const {
     sleepRecords,
     sleepStats,
@@ -353,10 +360,13 @@ export const HealthScreen: React.FC = () => {
           </View>
         </View>
 
-        <View style={styles.statsRow}>
+        <View style={[styles.statsRow, stackStats && styles.statsColumn]}>
           <View
+            accessible
+            accessibilityLabel={`Promedio de esta semana: ${sleepStats.weeklyAverage > 0 ? `${sleepStats.weeklyAverage.toFixed(1)} horas` : 'sin registros'}`}
             style={[
               styles.statCard,
+              stackStats && styles.statCardRow,
               sleepStats.trendDirection === 'mejorando' && { borderColor: colors.success.DEFAULT + '55' },
               sleepStats.trendDirection === 'empeorando' && { borderColor: colors.danger.DEFAULT + '55' },
             ]}
@@ -369,12 +379,14 @@ export const HealthScreen: React.FC = () => {
             >
               {sleepStats.weeklyAverage > 0 ? `${sleepStats.weeklyAverage.toFixed(1)}h` : '—'}
             </Text>
-            <Text style={styles.statLabel} numberOfLines={1}>
-              ESTA SEMANA
-            </Text>
+            <Text style={[styles.statLabel, stackStats && styles.statLabelRow]}>Esta semana</Text>
           </View>
 
-          <View style={styles.statCard}>
+          <View
+            accessible
+            accessibilityLabel={`Racha: ${sleepStats.currentStreak > 0 ? `${sleepStats.currentStreak} ${sleepStats.currentStreak === 1 ? 'día' : 'días'} seguidos` : 'sin racha'}`}
+            style={[styles.statCard, stackStats && styles.statCardRow]}
+          >
             <View style={styles.streakValueRow}>
               <Text
                 style={[
@@ -387,12 +399,14 @@ export const HealthScreen: React.FC = () => {
               {sleepStats.currentStreak > 0 && <Text style={styles.streakSuffix}>d</Text>}
               {sleepStats.currentStreak >= 3 && <Text style={styles.streakFire}>🔥</Text>}
             </View>
-            <Text style={styles.statLabel} numberOfLines={1}>
-              RACHA ACTUAL
-            </Text>
+            <Text style={[styles.statLabel, stackStats && styles.statLabelRow]}>Racha</Text>
           </View>
 
-          <View style={styles.statCard}>
+          <View
+            accessible
+            accessibilityLabel={`Deuda de sueño: ${sleepStats.sleepDebt.toFixed(1)} horas`}
+            style={[styles.statCard, stackStats && styles.statCardRow]}
+          >
             <View style={styles.debtRow}>
               {sleepStats.sleepDebt > 5 && <Text style={styles.debtWarn}>⚠️</Text>}
               <Text style={[
@@ -402,9 +416,7 @@ export const HealthScreen: React.FC = () => {
                 {sleepStats.sleepDebt.toFixed(1)}h
               </Text>
             </View>
-            <Text style={styles.statLabel} numberOfLines={1}>
-              DEUDA SUEÑO
-            </Text>
+            <Text style={[styles.statLabel, stackStats && styles.statLabelRow]}>Deuda de sueño</Text>
           </View>
         </View>
 
@@ -423,7 +435,7 @@ export const HealthScreen: React.FC = () => {
               ))}
             </View>
 
-            {tooltip && <Pressable style={StyleSheet.absoluteFill} onPress={() => setTooltip(null)} />}
+            {tooltip && <Pressable style={StyleSheet.absoluteFill} onPress={() => setTooltip(null)} accessibilityRole="button" accessibilityLabel="Cerrar el detalle del día" />}
 
             {tooltip && (
               <View
@@ -470,6 +482,9 @@ export const HealthScreen: React.FC = () => {
                     style={styles.barColumn}
                     activeOpacity={0.9}
                     onPress={() => setTooltip({ index: idx, point })}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${point.day || dayLabel}: ${point.hours !== null ? `${point.hours.toFixed(1)} horas` : 'sin registro'}`}
+                    hitSlop={{ left: 12, right: 12 }}
                   >
                     <Animated.View
                       style={[
@@ -499,22 +514,22 @@ export const HealthScreen: React.FC = () => {
               {todayRecord && (
                 <View style={styles.todayTagRow}>
                   <Text style={styles.todayTagText}>✅ Ya registraste esta noche</Text>
-                  <Text style={styles.todayEditText}>Editar</Text>
+                  <Text style={styles.todayEditText}>Puedes corregirlo abajo</Text>
                 </View>
               )}
 
               <View style={styles.timeRow}>
                 <Text style={styles.timeLabel}>Me acosté</Text>
                 <View style={styles.timeControls}>
-                  <TouchableOpacity style={styles.roundButton} onPress={() => setBedTime(v => shiftTime15(v, -15))}>
+                  <TouchableOpacity style={styles.roundButton} onPress={() => setBedTime(v => shiftTime15(v, -15))} accessibilityRole="button" accessibilityLabel="Me acosté 15 minutos antes">
                     <Text style={styles.roundButtonText}>−</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity onPress={() => setShowBedPicker(true)}>
+                  <TouchableOpacity onPress={() => setShowBedPicker(true)} accessibilityRole="button" accessibilityLabel={`Me acosté a las ${bedTime}. Cambiar`} style={styles.timeTouch}>
                     <Text style={styles.timeDisplay}>{bedTime}</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={styles.roundButton} onPress={() => setBedTime(v => shiftTime15(v, 15))}>
+                  <TouchableOpacity style={styles.roundButton} onPress={() => setBedTime(v => shiftTime15(v, 15))} accessibilityRole="button" accessibilityLabel="Me acosté 15 minutos después">
                     <Text style={styles.roundButtonText}>+</Text>
                   </TouchableOpacity>
                 </View>
@@ -523,15 +538,15 @@ export const HealthScreen: React.FC = () => {
               <View style={styles.timeRow}>
                 <Text style={styles.timeLabel}>Me desperté</Text>
                 <View style={styles.timeControls}>
-                  <TouchableOpacity style={styles.roundButton} onPress={() => setWakeTime(v => shiftTime15(v, -15))}>
+                  <TouchableOpacity style={styles.roundButton} onPress={() => setWakeTime(v => shiftTime15(v, -15))} accessibilityRole="button" accessibilityLabel="Me desperté 15 minutos antes">
                     <Text style={styles.roundButtonText}>−</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity onPress={() => setShowWakePicker(true)}>
+                  <TouchableOpacity onPress={() => setShowWakePicker(true)} accessibilityRole="button" accessibilityLabel={`Me desperté a las ${wakeTime}. Cambiar`} style={styles.timeTouch}>
                     <Text style={styles.timeDisplay}>{wakeTime}</Text>
                   </TouchableOpacity>
 
-                  <TouchableOpacity style={styles.roundButton} onPress={() => setWakeTime(v => shiftTime15(v, 15))}>
+                  <TouchableOpacity style={styles.roundButton} onPress={() => setWakeTime(v => shiftTime15(v, 15))} accessibilityRole="button" accessibilityLabel="Me desperté 15 minutos después">
                     <Text style={styles.roundButtonText}>+</Text>
                   </TouchableOpacity>
                 </View>
@@ -560,6 +575,9 @@ export const HealthScreen: React.FC = () => {
                     <TouchableOpacity
                       key={q}
                       onPress={() => setQuality(q)}
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected: isActive }}
+                      accessibilityLabel={`Calidad: ${QUALITY_META[q].label}`}
                       style={[
                         styles.qualityChip,
                         {
@@ -585,12 +603,13 @@ export const HealthScreen: React.FC = () => {
                 value={notes}
                 onChangeText={setNotes}
                 placeholder="Notas (opcional)"
+                accessibilityLabel="Notas sobre tu sueño (opcional)"
                 placeholderTextColor={colors.text.secondary}
                 style={styles.notesInput}
               />
 
               <Animated.View style={{ transform: [{ scale: saveScale }] }}>
-                <TouchableOpacity onPress={handleSave} activeOpacity={0.9}>
+                <TouchableOpacity onPress={handleSave} activeOpacity={0.9} accessibilityRole="button">
                   <LinearGradient
                     colors={[colors.brand.primary, colors.success.DEFAULT]}
                     start={{ x: 0, y: 0.5 }}
@@ -612,7 +631,7 @@ export const HealthScreen: React.FC = () => {
             <Text style={styles.sectionTitle} numberOfLines={1}>
               Historial ({sleepStats.totalRecords} noches)
             </Text>
-            <TouchableOpacity onPress={() => setShowAllHistory(v => !v)}>
+            <TouchableOpacity onPress={() => setShowAllHistory(v => !v)} accessibilityRole="button" style={styles.linkTouch}>
               <Text style={styles.linkButton}>{showAllHistory ? 'Ver menos' : 'Ver más'}</Text>
             </TouchableOpacity>
           </View>
@@ -709,12 +728,26 @@ const makeStyles = (colors: ColorPalette) =>
   statsRow: {
     flexDirection: 'row',
     gap: 8,
-    flexWrap: screenWidth < 360 ? 'wrap' : 'nowrap',
     marginBottom: 14,
+  },
+  statsColumn: {
+    flexDirection: 'column',
+  },
+  statCardRow: {
+    flexGrow: 0,
+    flexShrink: 0,
+    flexBasis: 'auto',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 10,
+  },
+  statLabelRow: {
+    marginTop: 0,
+    flex: 1,
   },
   statCard: {
     flex: 1,
-    minWidth: screenWidth < 360 ? '48%' : undefined,
     backgroundColor: colors.bg.surface1,
     borderWidth: 1,
     borderColor: colors.border.default,
@@ -726,17 +759,16 @@ const makeStyles = (colors: ColorPalette) =>
     shadowOffset: { width: 0, height: 4 },
   },
   statValue: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '800',
     color: colors.text.primary,
-    lineHeight: 36,
+    lineHeight: 34,
   },
   statLabel: {
-    marginTop: 8,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.9,
-    textTransform: 'uppercase',
+    marginTop: 6,
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
     color: colors.text.secondary,
   },
   streakValueRow: {
@@ -880,6 +912,9 @@ const makeStyles = (colors: ColorPalette) =>
   todayTagRow: {
     marginBottom: 10,
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: 8,
+    rowGap: 2,
     justifyContent: 'space-between',
     alignItems: 'center',
   },
@@ -889,9 +924,9 @@ const makeStyles = (colors: ColorPalette) =>
     fontWeight: '700',
   },
   todayEditText: {
-    color: colors.brand.primary,
+    color: colors.text.secondary,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   timeRow: {
     flexDirection: 'row',
@@ -909,10 +944,19 @@ const makeStyles = (colors: ColorPalette) =>
     alignItems: 'center',
     gap: 10,
   },
+  timeTouch: {
+    minHeight: 48,
+    justifyContent: 'center',
+  },
+  linkTouch: {
+    minHeight: 48,
+    minWidth: 48,
+    justifyContent: 'center',
+  },
   roundButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: colors.border.strong,
     backgroundColor: colors.bg.surface2,
@@ -957,6 +1001,8 @@ const makeStyles = (colors: ColorPalette) =>
     marginBottom: 10,
   },
   qualityChip: {
+    minHeight: 48,
+    justifyContent: 'center',
     borderRadius: 24,
     paddingHorizontal: 10,
     paddingVertical: 8,
@@ -966,6 +1012,7 @@ const makeStyles = (colors: ColorPalette) =>
     fontWeight: '700',
   },
   notesInput: {
+    minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border.default,
@@ -976,6 +1023,7 @@ const makeStyles = (colors: ColorPalette) =>
     marginBottom: 10,
   },
   saveButton: {
+    minHeight: 48,
     borderRadius: 24,
     paddingVertical: 13,
     alignItems: 'center',

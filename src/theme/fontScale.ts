@@ -41,3 +41,24 @@ export function scaleTypography(base: typeof typography, factor: number): Typogr
   });
   return out as Typography;
 }
+
+/**
+ * Escala fontSize y lineHeight de un objeto de estilos (el de StyleSheet.create
+ * o uno plano) para pantallas con estilos propios: así también siguen el
+ * Tamaño de letra elegido en Yo. Con factor 1 devuelve el mismo objeto.
+ */
+export function scaleFontStyles<T extends Record<string, object>>(styles: T, factor: number): T {
+  const f = Number.isFinite(factor) && factor > 0 ? factor : 1;
+  if (f === 1) return styles;
+  const out = {} as Record<string, object>;
+  (Object.keys(styles) as (keyof T & string)[]).forEach((k) => {
+    const st = { ...(styles[k] as Record<string, unknown>) };
+    if (typeof st.fontSize === 'number') st.fontSize = Math.round(st.fontSize * f);
+    if (typeof st.lineHeight === 'number') st.lineHeight = Math.round(st.lineHeight * f);
+    out[k] = st;
+  });
+  return out as T;
+}
+
+/** Un tamaño suelto (estilos en línea) escalado y redondeado */
+export const fs = (size: number, factor: number): number => Math.round(size * (Number.isFinite(factor) && factor > 0 ? factor : 1));

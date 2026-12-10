@@ -142,6 +142,9 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
         {/* Header */}
         <TouchableOpacity
           onPress={() => setExpandedId(isExpanded ? null : subject.id)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isExpanded }}
+          accessibilityLabel={`${subject.name}${subject.code ? `, ${subject.code}` : ''}. ${isExpanded ? 'Ocultar detalle' : 'Ver detalle'}`}
           style={styles.subjectHeader}
           activeOpacity={0.7}
         >
@@ -241,6 +244,8 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
             <View style={styles.actionsRow}>
               <TouchableOpacity
                 onPress={() => onEditSubject(subject)}
+                accessibilityRole="button"
+                accessibilityLabel={`Editar ${subject.name}`}
                 style={styles.editButton}
               >
                 <Text style={styles.editIcon}>✏️</Text>
@@ -248,6 +253,8 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => handleDelete(subject)}
+                accessibilityRole="button"
+                accessibilityLabel={`Eliminar ${subject.name}`}
                 style={styles.deleteButton}
               >
                 <Text style={styles.deleteIcon}>🗑️</Text>
@@ -294,7 +301,7 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
           <Text style={styles.emptyDescription}>
             Agrega tus materias para empezar a organizar tu horario y generar planes de estudio inteligentes
           </Text>
-          <TouchableOpacity onPress={onAddSubject} activeOpacity={0.8}>
+          <TouchableOpacity onPress={onAddSubject} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Agregar materia">
             <LinearGradient
               colors={[T.colors.primary, T.colors.secondary]}
               start={{ x: 0, y: 0 }}
@@ -310,7 +317,7 @@ export const SubjectsView = ({ onAddSubject, onEditSubject }: SubjectsViewProps)
 
       {/* Botón para agregar */}
       {subjects.length > 0 && (
-        <TouchableOpacity onPress={onAddSubject} activeOpacity={0.8}>
+        <TouchableOpacity onPress={onAddSubject} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Agregar materia">
           <LinearGradient
             colors={[T.colors.primary, T.colors.secondary]}
             start={{ x: 0, y: 0 }}
@@ -566,6 +573,7 @@ const makeStyles = (T: UniversidadTheme) =>
     gap: T.spacing.sm,
   },
   editButton: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(124, 111, 205, 0.15)',
@@ -583,6 +591,7 @@ const makeStyles = (T: UniversidadTheme) =>
     color: T.colors.primary,
   },
   deleteButton: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: 'rgba(248, 113, 113, 0.15)',
@@ -633,6 +642,7 @@ const makeStyles = (T: UniversidadTheme) =>
     paddingHorizontal: T.spacing.lg,
   },
   addButtonGradient: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: T.spacing.xl,
@@ -650,6 +660,7 @@ const makeStyles = (T: UniversidadTheme) =>
     color: T.colors.textPrimary,
   },
   bottomAddButton: {
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

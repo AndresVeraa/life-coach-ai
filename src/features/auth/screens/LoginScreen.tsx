@@ -52,12 +52,12 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
     clearError();
 
     if (!email.trim()) {
-      setValidationError('Por favor ingresa tu email');
+      setValidationError('Escribe tu correo electrónico');
       return;
     }
 
     if (!validateEmail(email)) {
-      setValidationError('Email no válido');
+      setValidationError('Ese correo no parece válido. Revísalo');
       return;
     }
 
@@ -134,6 +134,8 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
           >
             {errorMessage ? (
               <View
+                accessibilityRole="alert"
+                accessibilityLiveRegion="polite"
                 style={[
                   styles.errorBox,
                   {
@@ -151,7 +153,7 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
             {/* Email Field */}
             <View style={styles.fieldGroup}>
               <Text style={[styles.label, { color: colors.text.primary, ...typography.label }]}>
-                Email
+                Correo electrónico
               </Text>
               <TextInput
                 style={[
@@ -165,6 +167,7 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
                   },
                 ]}
                 placeholder="tu@email.com"
+                accessibilityLabel="Correo electrónico"
                 placeholderTextColor={colors.text.tertiary}
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -198,6 +201,7 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
                     },
                   ]}
                   placeholder="••••••••"
+                  accessibilityLabel="Contraseña"
                   placeholderTextColor={colors.text.tertiary}
                   secureTextEntry={!showPassword}
                   editable={!isLoading}
@@ -213,6 +217,8 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
                   style={styles.eyeButton}
                   onPress={() => setShowPassword(!showPassword)}
                   activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                 >
                   <Text style={{ fontSize: rs(20) }}>{showPassword ? '🙈' : '👁️'}</Text>
                 </TouchableOpacity>
@@ -225,6 +231,9 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
                 onPress={handleLogin}
                 disabled={isLoading}
                 activeOpacity={0.9}
+                accessibilityRole="button"
+                accessibilityLabel="Iniciar sesión"
+                accessibilityState={{ disabled: isLoading, busy: isLoading }}
                 onPressIn={() => animatePress(0.96)}
                 onPressOut={() => animatePress(1)}
               >
@@ -255,7 +264,7 @@ export const LoginScreen = ({ onNavigateToSignup }: LoginScreenProps) => {
               <Text style={[styles.secondaryText, { color: colors.text.secondary }]}>
                 ¿No tienes cuenta?
               </Text>
-              <TouchableOpacity onPress={onNavigateToSignup} activeOpacity={0.7}>
+              <TouchableOpacity onPress={onNavigateToSignup} activeOpacity={0.7} accessibilityRole="link" accessibilityLabel="Crear una cuenta" style={styles.linkTouch}>
                 <Text style={[styles.linkText, { color: colors.brand.primary }]}>Crear una</Text>
               </TouchableOpacity>
             </View>
@@ -320,6 +329,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   input: {
+    minHeight: 48,
     borderWidth: 1,
     paddingHorizontal: 14,
     paddingVertical: 12,
@@ -328,15 +338,24 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   passwordInput: {
-    paddingRight: 44,
+    paddingRight: 52,
   },
   eyeButton: {
     position: 'absolute',
-    right: 10,
-    top: 10,
-    padding: 4,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  linkTouch: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   primaryButton: {
+    minHeight: 48,
     paddingVertical: 13,
     alignItems: 'center',
     justifyContent: 'center',

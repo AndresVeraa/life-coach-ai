@@ -42,7 +42,7 @@ export const ProfileScreen = () => {
             <Text style={[styles.fieldLabel, { color: colors.text.tertiary }]}>NOMBRE</Text>
             {isEditing ? (
               <View style={styles.editRow}>
-                <TextInput style={[styles.input, { borderColor: colors.border.default, color: colors.text.primary }]} value={editedName} onChangeText={setEditedName} placeholder="Tu nombre" placeholderTextColor={colors.text.tertiary} />
+                <TextInput style={[styles.input, { borderColor: colors.border.default, color: colors.text.primary }]} value={editedName} onChangeText={setEditedName} placeholder="Tu nombre" placeholderTextColor={colors.text.tertiary} accessibilityLabel="Tu nombre" />
                 <Pressable onPress={handleSaveName} disabled={isSaving} accessibilityRole="button" accessibilityLabel="Guardar nombre" style={[styles.actionBtn, { backgroundColor: colors.brand.primary }]}>
                   <Text style={{ color: colors.on.brand, fontWeight: '600' }}>{isSaving ? '...' : '✓'}</Text>
                 </Pressable>
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
   value: { fontSize: 16, fontWeight: '600' },
   verified: { fontSize: 12, marginTop: 4 },
   editRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
+  input: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 8, fontSize: 16 },
   actionBtn: { width: 48, height: 48, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   link: { fontWeight: '700', fontSize: 14 },

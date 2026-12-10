@@ -35,3 +35,14 @@ describe('scaleTypography', () => {
     expect(isFontScaleLevel(null)).toBe(false);
   });
 });
+
+describe('scaleFontStyles', () => {
+  const { scaleFontStyles, fs } = require('../fontScale');
+  it('escala solo fontSize y lineHeight, y con 1 devuelve lo mismo', () => {
+    const base = { title: { fontSize: 20, lineHeight: 26, fontWeight: '700' }, box: { padding: 8 } };
+    expect(scaleFontStyles(base, 1)).toBe(base);
+    expect(scaleFontStyles(base, 1.3)).toEqual({ title: { fontSize: 26, lineHeight: 34, fontWeight: '700' }, box: { padding: 8 } });
+    expect(fs(13, 1.15)).toBe(15);
+    expect(fs(13, NaN)).toBe(13);
+  });
+});

@@ -18,7 +18,7 @@ export interface SegmentedControlProps<T extends string> {
   style?: StyleProp<ViewStyle>;
 }
 
-/** Selector de 2–4 opciones con segmentos de 48 px de alto. */
+/** Selector de 2–4 opciones con segmentos de 48 px de alto; con letra grande la etiqueta pasa a 2 líneas en vez de cortarse. */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -52,6 +52,7 @@ export function SegmentedControl<T extends string>({
               alignItems: 'center',
               justifyContent: 'center',
               paddingHorizontal: 8,
+              paddingVertical: 4,
               backgroundColor: selected ? colors.bg.surface1 : 'transparent',
               borderWidth: selected ? 1 : 0,
               borderColor: colors.border.default,
@@ -60,7 +61,8 @@ export function SegmentedControl<T extends string>({
             <AppText
               variant={selected ? 'bodyStrong' : 'bodyMedium'}
               tone={selected ? 'primary' : 'secondary'}
-              numberOfLines={1}
+              numberOfLines={2}
+              style={{ textAlign: 'center' }}
             >
               {o.label}
             </AppText>

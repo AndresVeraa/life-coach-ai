@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estructura UX de Life Coach AI</title>
+<meta name="claude:search" content="Documento de arquitectura de experiencia de una app móvil de productividad personal y vida universitaria, preparado para un rediseño de interfaz. Muestra el mapa de navegación, cada pantalla de arriba abajo con sus acciones, modales y estados, los flujos principales, el modelo de datos, el sistema de diseño actual y la deuda de UX. Funciona como un brief o inventario de producto para diseñadores.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: documento de referencia para diseñadores, denso y ordenado
+   IDEA el pliego de arquitectura de información que acompaña a un rediseño (sitemap + inventario)
+   PICTURE el mapa de navegación completo: sesión → 4 pestañas → pantallas y modales
+   COLOUR los tokens de la propia app: índigo de marca, pizarra, acentos de estado
+   TYPE Inter en todo, pesos contrastados
+   LAYOUT mapa a todo el ancho bajo el título; luego fichas de pantalla en dos columnas, una en móvil */
+:root{color-scheme:light dark;--bg:light-dark(#F8FAFC,#0B0C0F);--s1:light-dark(#FFFFFF,#15171E);--s2:light-dark(#F1F5F9,#1C1E26);--s3:light-dark(#E2E8F0,#232530);--ink:light-dark(#0F172A,#F1F5F9);--ink2:light-dark(#475569,#94A3B8);--ink3:light-dark(#56657A,#8695AB);--line:light-dark(rgba(15,23,42,.10),rgba(255,255,255,.10));--brand:light-dark(#4F46E5,#818CF8);--brandSoft:light-dark(rgba(79,70,229,.10),rgba(82,84,225,.20));--band:light-dark(#4F46E5,#312E81);--onband:#FFFFFF;--ok:light-dark(#046C4E,#34D399);--okSoft:light-dark(rgba(16,185,129,.12),rgba(52,211,153,.15));--warn:light-dark(#92400E,#FBBF24);--warnSoft:light-dark(rgba(245,158,11,.14),rgba(251,191,36,.15));--bad:light-dark(#B91C1C,#F4726B);--badSoft:light-dark(rgba(239,68,68,.10),rgba(244,114,107,.15))}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance;font-weight:800}
+h2{font-size:28px;line-height:1.15;letter-spacing:-.015em;margin:0 0 8px;font-weight:700;text-wrap:balance}
+h3{font-size:19px;line-height:1.25;margin:0 0 6px;font-weight:700}
+p{margin:0 0 12px}
+.lead{font-size:18px;max-width:70ch;color:var(--ink)}
+.muted{color:var(--ink2)}
+.small{font-size:14px}
+.top{background:var(--band);color:var(--onband)}
+.top .lead{color:var(--onband);opacity:.92}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px;margin-top:22px}
+.fig1{border-top:2px solid rgba(255,255,255,.35);padding-top:8px}
+.fig1 b{display:block;font-size:clamp(28px,4vw,40px);line-height:1;font-weight:800}
+.fig1 span{font-size:14px;opacity:.9}
+nav.scroll{display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);background:var(--s1);border-bottom:1px solid var(--line)}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;font-weight:600;padding:8px 12px;border-radius:999px;background:var(--s2)}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--brandSoft);color:var(--brand);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+/* mapa */
+.map{margin-top:18px;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:16px}
+.gate{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.node{background:var(--s2);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.35}
+.node b{display:block;font-size:15px}
+.node.brand{background:var(--brandSoft)}
+.node.brand b{color:var(--brand)}
+.arrow{text-align:center;color:var(--ink3);font-size:14px;padding:8px 0}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tab{border:2px solid var(--brand);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
+.tab>h4{margin:0 0 2px;font-size:17px;color:var(--brand)}
+.tab .f{font-size:12px;color:var(--ink3);margin-top:-4px}
+.leaf{background:var(--s2);border-radius:8px;padding:6px 9px;font-size:13.5px;line-height:1.3}
+.leaf.m{background:transparent;border:1px dashed var(--ink3)}
+.leaf.c{background:var(--warnSoft)}
+.leaf.h{opacity:.75;border:1px dashed var(--ink3);background:transparent}
+.legend{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:13px;color:var(--ink2)}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:6px;background:var(--s2)}
+.legend i.m{background:transparent;border:1px dashed var(--ink3)}
+.legend i.c{background:var(--warnSoft)}
+@media(max-width:820px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.gate{grid-template-columns:1fr}.tabs{grid-template-columns:1fr}}
+/* fichas */
+.sec{border-top:1px solid var(--line)}
+.screen{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;padding:22px 0;border-bottom:1px solid var(--line)}
+.screen:last-child{border-bottom:0}
+.where{font-size:13px;color:var(--ink3);margin:0 0 10px}
+code{font-size:13px;background:var(--s2);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+ol.stack{list-style:none;margin:0;padding:0;border-left:3px solid var(--brand);counter-reset:b}
+ol.stack li{counter-increment:b;padding:7px 0 7px 14px;font-size:15px;line-height:1.4;border-bottom:1px solid var(--line)}
+ol.stack li:last-child{border-bottom:0}
+ol.stack li::before{content:counter(b);display:inline-block;min-width:1.6em;font-weight:700;color:var(--brand)}
+ol.stack li span{color:var(--ink2);font-size:14px}
+dl{margin:0;display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:8px 14px;font-size:15px}
+dt{font-weight:700;color:var(--ink2);font-size:13px;padding-top:2px}
+dd{margin:0}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin:0 4px 4px 0}
+.t-bad{background:var(--badSoft);color:var(--bad)}
+.t-warn{background:var(--warnSoft);color:var(--warn)}
+.t-ok{background:var(--okSoft);color:var(--ok)}
+@media(max-width:760px){.screen{grid-template-columns:1fr;gap:14px}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:8px}}
+/* flujos */
+.flows{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.flow{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:14px;margin-top:6px}
+.steps b{font-weight:600;background:var(--s2);padding:4px 8px;border-radius:6px}
+.steps em{font-style:normal;color:var(--ink3)}
+/* tablas */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{text-align:left;font-size:13px;color:var(--ink2);font-weight:700;padding:8px 10px;border-bottom:2px solid var(--ink)}
+td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:700;white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;white-space:normal}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--ink2);font-weight:700;font-size:12px}.stack td:empty{display:none}}
+/* tokens */
+.sw{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.chip{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--s1);font-size:13px}
+.chip .pair{display:grid;grid-template-columns:1fr 1fr;height:44px}
+.chip p{margin:0;padding:6px 9px;line-height:1.3}
+.chip p span{color:var(--ink3);white-space:nowrap}
+.typo div{display:flex;gap:14px;align-items:baseline;border-bottom:1px solid var(--line);padding:6px 0}
+.typo div span{width:7em;flex:none;font-size:13px;color:var(--ink3)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px}
+@media(max-width:760px){.two{grid-template-columns:1fr}}
+.debt{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.debt div{background:var(--s1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+.debt h3{font-size:16px}
+footer{color:var(--ink3);font-size:13px}
+a{color:var(--brand)}
+</style>
+</head>
+<body>
+
+<header class="band top">
+<div class="wrap">
+<h1>Estructura UX de Life Coach AI</h1>
+<p class="lead">Inventario completo de la app tal como está hoy en la rama <code style="background:rgba(255,255,255,.18);color:#fff">ux/rediseno-movil</code>, para rediseñar la interfaz de punta a punta: navegación, cada pantalla de arriba abajo, flujos, datos, sistema de diseño y deuda de UX. Es una app móvil (Expo / React Native, sobre todo Android), en español, con tema claro, oscuro y del sistema.</p>
+<div class="figs">
+<div class="fig1"><b>13</b><span>pantallas</span></div>
+<div class="fig1"><b>4</b><span>pestañas fijas</span></div>
+<div class="fig1"><b>11</b><span>modales y hojas</span></div>
+<div class="fig1"><b>12</b><span>entidades de datos</span></div>
+<div class="fig1"><b>3</b><span>modos de apariencia</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="Secciones">
+<a href="#mapa">Mapa</a><a href="#pantallas">Pantallas</a><a href="#globales">Estados globales</a><a href="#flujos">Flujos</a><a href="#datos">Datos</a><a href="#diseno">Sistema de diseño</a><a href="#deuda">Deuda UX</a><a href="#restricciones">Restricciones</a>
+</nav>
+
+<main>
+<section class="band" id="mapa">
+<div class="wrap">
+<h2>La app se organiza en tres estados de sesión y cuatro pestañas</h2>
+<p class="muted">Sin sesión solo se ve el acceso. Con sesión, todo cuelga de cuatro pestañas; las pantallas secundarias viven dentro de Yo. Universidad tiene un acceso directo desde Hoy.</p>
+<div class="map" role="img" aria-label="Mapa de navegación de la app">
+<div class="gate">
+<div class="node"><b>1 · Arranque</b>Splash “Preparando tu día…”. A los 10 s: Reintentar o Seguir sin conexión. Si falla la configuración: pantalla de error.</div>
+<div class="node"><b>2 · Sin sesión</b>Iniciar sesión ⇄ Crear cuenta (se alternan dentro de la misma pantalla, sin transición).</div>
+<div class="node brand"><b>3 · Con sesión</b>Banda “Estás sin conexión” cuando no hay red, encima de toda la app.</div>
+</div>
+<div class="arrow">▼ barra inferior de 4 pestañas</div>
+<div class="tabs">
+<div class="tab"><h4>Hoy</h4><div class="f">agenda del día</div>
+<div class="leaf">Timeline del día (05:00–24:00)</div>
+<div class="leaf m">Modal: agregar / editar bloque</div>
+<div class="leaf m">Modal: notas del bloque</div>
+<div class="leaf c">→ Universidad (acceso directo)</div>
+<div class="leaf c">→ pestaña Yo (avatar)</div>
+</div>
+<div class="tab"><h4>Hábitos</h4><div class="f">mi plan</div>
+<div class="leaf">Lista Todo / Hoy / Logrados</div>
+<div class="leaf">Acciones rápidas (sugerencias)</div>
+<div class="leaf m">Modal: nuevo / editar hábito</div>
+</div>
+<div class="tab"><h4>Coach</h4><div class="f">chat con IA</div>
+<div class="leaf">Conversación + atajos</div>
+<div class="leaf">Crea hábitos y bloques por chat</div>
+</div>
+<div class="tab"><h4>Yo</h4><div class="f">perfil, bienestar, ajustes</div>
+<div class="leaf">Editar perfil</div>
+<div class="leaf">Salud y sueño</div>
+<div class="leaf h">Analítica (oculta sin módulo nativo)</div>
+<div class="leaf">Auditoría de distracciones<br><span class="small muted">3 modales</span></div>
+<div class="leaf">Universidad: Semana · Mes · Materias<br><span class="small muted">3 modales</span></div>
+<div class="leaf m">Hoja: cerrar sesión</div>
+</div>
+</div>
+<div class="legend"><span><i></i>pantalla</span><span><i class="m"></i>modal u hoja</span><span><i class="c"></i>salto a otra zona</span></div>
+</div>
+</div>
+</section>
+
+<section class="band sec" id="pantallas">
+<div class="wrap">
+<h2>Cada pantalla, de arriba abajo</h2>
+<p class="muted">Izquierda: los bloques en el orden en que aparecen. Derecha: qué se puede hacer, qué se abre, sus estados y lo que hoy chirría.</p>
+
+<article class="screen" id="hoy">
+<div>
+<h3>Hoy</h3>
+<p class="where">Pestaña 1 · <code>src/screens/index.tsx</code></p>
+<ol class="stack">
+<li>Cabecera de marca <span>saludo según la hora + progreso real (“✅ 1/2 hoy”), título “Mi Día”, reloj, avatar → Yo, fecha larga</span></li>
+<li>Aviso de exámenes <span>si faltan ≤ 14 días; rojo si ≤ 7; toca → Universidad</span></li>
+<li>Selector de días Dom–Sáb <span>punto de “hoy” y punto si ese día hay clases; también se cambia deslizando</span></li>
+<li>Fila del día <span>nombre del día, 🎓 n clases, 📖 n bloques de estudio, “Ver horario →”</span></li>
+<li>Banner de clase <span>“EN CURSO” o “SIGUIENTE” con materia, código, hora y aula</span></li>
+<li>Tarjeta “Configura tu Universidad” <span>solo si no hay materias</span></li>
+<li>Timeline <span>filas por hora; bloques, clases, hábitos con hora y tareas posicionados por minuto; solapes en columnas; línea roja de “ahora”; marcas Despertar / Dormir; sugerencias “Preparar clase”</span></li>
+<li>Widget flotante “A continuación” <span>próximo elemento y cuenta atrás (Ya casi / Pronto / Relax)</span></li>
+</ol>
+</div>
+<dl>
+<dt>Acciones</dt><dd>Tocar hora libre → crear bloque (mitad superior :00, inferior :30) · tocar bloque → editar · mantener → eliminar · ⬜ marcar cumplido · 📌 notas · marcar hábito/tarea hecho · tocar clase → Universidad</dd>
+<dt>Modales</dt><dd><b>Bloque</b>: nombre, tipo (Clase / Trabajo / Otro), hora inicio y fin cada 15 min, color (8 pasteles), eliminar. <b>Notas</b>: lista tipo checklist, agregar, marcar, borrar.</dd>
+<dt>Estados</dt><dd>Día vacío (solo filas “+ Agregar”) · sin materias (tarjeta CTA) · bloque pasado sin cumplir (“⚠ Sin completar”) · cumplido · fuera de hoy sin línea roja</dd>
+<dt>Datos</dt><dd>Bloques semanales (se repiten por día de la semana), clases y estudio de Universidad, hábitos con hora, tareas agendadas, horas objetivo de sueño</dd>
+<dt>Chirría</dt><dd><span class="tag t-bad">poco timeline visible</span> en 360 px la cabecera, banners y el widget flotante dejan ~230 px de agenda. <span class="tag t-warn">3 solapes</span> títulos truncados. <span class="tag t-warn">emoji</span> como iconos.</dd>
+</dl>
+</article>
+
+<article class="screen" id="habitos">
+<div>
+<h3>Hábitos</h3>
+<p class="where">Pestaña 2 · <code>src/screens/tasks.tsx</code></p>
+<ol class="stack">
+<li>Cabecera verde “🌱 Mi Plan” <span>contador de hoy</span></li>
+<li>Píldoras por área de vida <span>cuántos hábitos hay en cada área</span></li>
+<li>“⚡ Acciones Rápidas” <span>filtro por área + carrusel de hábitos sugeridos (Leer 10 páginas, Meditar 5 min, Beber agua…); un toque los crea</span></li>
+<li>Filtros Todo / Hoy / Logrados</li>
+<li>Lista de hábitos y tareas <span>check, área, frecuencia, hora</span></li>
+<li>Botón flotante ＋</li>
+</ol>
+</div>
+<dl>
+<dt>Acciones</dt><dd>Crear (＋ o sugerencia) · marcar hecho · editar · eliminar (confirmación)</dd>
+<dt>Modal</dt><dd><b>Nuevo / Editar hábito</b> en 4 pasos en una sola hoja: 1 ¿Qué quieres lograr? · 2 Área de vida (7) · 3 ¿Cuándo? (Una vez / Todos los días / Personalizar con días L–D) · 4 Horario opcional · Resumen · Cancelar / Guardar</dd>
+<dt>Estados</dt><dd>Lista vacía por filtro · todo logrado · hábito diario que se reinicia a medianoche</dd>
+<dt>Datos</dt><dd>Hábito/tarea: título, área, frecuencia, días, hora de recordatorio, hecho, última vez hecho; la prioridad existe en datos pero no en el formulario</dd>
+<dt>Chirría</dt><dd><span class="tag t-bad">sin racha</span> no hay historial por día, solo “hecho hoy”. <span class="tag t-warn">vocabulario</span> mezcla plan, hábito, tarea y acción. <span class="tag t-warn">a11y</span> 15 tocables, 1 con rol.</dd>
+</dl>
+</article>
+
+<article class="screen" id="coach">
+<div>
+<h3>Coach</h3>
+<p class="where">Pestaña 3 · <code>src/screens/coach.tsx</code></p>
+<ol class="stack">
+<li>Cabecera “🤖 Coach IA” <span>“Puede agendar y crear hábitos” · Limpiar</span></li>
+<li>Estado vacío <span>“Coach IA con Superpoderes” + 4 atajos (ejercicio diario, leer 10 páginas, clase de Cálculo mañana, meditar)</span></li>
+<li>Mensajes <span>texto con formato (markdown) y sellos de acción: “hábito creado”, “bloque agendado”</span></li>
+<li>Indicador “Coach está pensando…”</li>
+<li>Campo de texto + enviar</li>
+</ol>
+</div>
+<dl>
+<dt>Acciones</dt><dd>Escribir · usar atajo · reintentar un mensaje fallido · limpiar conversación</dd>
+<dt>Lo que hace</dt><dd>Responde vía la función <code>coach-ai</code> (Gemini en servidor) y puede ejecutar 2 herramientas: crear hábito y agendar bloque en Hoy</dd>
+<dt>Estados</dt><dd>Vacío · pensando · error con reintento · sin conexión (campo desactivado y aviso)</dd>
+<dt>Chirría</dt><dd><span class="tag t-warn">acciones invisibles</span> lo que crea el Coach no lleva a la pantalla donde aparece.</dd>
+</dl>
+</article>
+
+<article class="screen" id="yo">
+<div>
+<h3>Yo</h3>
+<p class="where">Pestaña 4 · <code>src/features/profile/YoScreen.tsx</code></p>
+<ol class="stack">
+<li>Tarjeta de cuenta <span>nombre, email, “Editar perfil” → Perfil</span></li>
+<li>Mi bienestar <span>Salud · Analítica (solo con módulo nativo) · Auditoría de distracciones</span></li>
+<li>Universidad <span>Horario y materias</span></li>
+<li>Ajustes <span>Apariencia: Sistema / Claro / Oscuro</span></li>
+<li>Cerrar sesión</li>
+<li>Pie <span>“Life Coach AI v…”</span></li>
+</ol>
+</div>
+<dl>
+<dt>Hoja</dt><dd><b>Cerrar sesión</b>: confirma; si hay datos sin respaldar en la nube avisa “Hay cambios sin respaldar”</dd>
+<dt>Chirría</dt><dd><span class="tag t-warn">cajón de sastre</span> mezcla bienestar, estudio y ajustes; Universidad (uso diario) queda a dos toques.</dd>
+</dl>
+</article>
+
+<article class="screen" id="perfil">
+<div>
+<h3>Editar perfil</h3>
+<p class="where">Dentro de Yo · <code>ProfileScreen.tsx</code></p>
+<ol class="stack"><li>Avatar 👤</li><li>Nombre <span>editar en línea: guardar / cancelar</span></li><li>Email <span>solo lectura</span></li></ol>
+</div>
+<dl><dt>Estados</dt><dd>Guardando · error · éxito (alerta del sistema)</dd><dt>Chirría</dt><dd><span class="tag t-warn">muy pobre</span> sin foto, objetivos, zona horaria, ni datos de estudio.</dd></dl>
+</article>
+
+<article class="screen" id="salud">
+<div>
+<h3>Salud y sueño</h3>
+<p class="where">Dentro de Yo · <code>HealthScreen.tsx</code></p>
+<ol class="stack">
+<li>Cifras <span>promedio de esta semana · 🔥 racha actual · ⚠️ deuda de sueño</span></li>
+<li>Gráfico “Últimos 7 días” <span>barras por calidad, con tooltip</span></li>
+<li>Registrar sueño <span>Me acosté / Me desperté (selector de hora nativo), calidad (malo, regular, bueno, excelente), notas; o “✅ Ya registraste esta noche · Editar”</span></li>
+<li>Historial <span>ver todo, eliminar registro</span></li>
+</ol>
+</div>
+<dl><dt>Estados</dt><dd>Sin registros (“Registra tu primer noche…”) · ya registrado hoy</dd><dt>Conexiones</dt><dd>Sus horas objetivo dibujan Despertar y Dormir en el timeline de Hoy</dd><dt>Chirría</dt><dd><span class="tag t-bad">a11y</span> 11 tocables, 0 roles.</dd></dl>
+</article>
+
+<article class="screen" id="analitica">
+<div>
+<h3>Analítica <span class="tag t-warn">oculta hoy</span></h3>
+<p class="where">Dentro de Yo · <code>AnalyticsScreen.tsx</code></p>
+<ol class="stack">
+<li>Permiso <span>3 pasos, “Abrir Ajustes”, “Ya lo activé”</span></li>
+<li>Tiempo de pantalla hoy <span>y aviso “Superaste tu límite”</span></li>
+<li>Apps más usadas hoy</li>
+<li>Esta semana vs semana pasada</li>
+<li>Límite diario</li>
+</ol>
+</div>
+<dl><dt>Por qué oculta</dt><dd>Necesita un módulo nativo de Android (UsageStats) que aún no está en el build. Se quitaron los datos simulados: sin módulo no hay datos.</dd><dt>Para diseñar</dt><dd>Decidir si se rediseña ya (con estados de permiso) o se pospone.</dd></dl>
+</article>
+
+<article class="screen" id="auditoria">
+<div>
+<h3>Auditoría de distracciones</h3>
+<p class="where">Dentro de Yo · <code>src/screens/audit.tsx</code></p>
+<ol class="stack">
+<li>Cabecera <span>“Tu enfoque y distracciones en tiempo real” · historial 📋</span></li>
+<li>Rango Día / Semana / Mes</li>
+<li>Productivity Score <span>% de enfoque, “—” sin datos; mini cifras Enfoque, Perdido, Sesiones</span></li>
+<li>Modo Enfoque <span>categoría (Estudio, Trabajo, Metas, Lectura, Proyecto, Ejercicio, Meditación), cronómetro, Iniciar / Terminar / Cancelar</span></li>
+<li>“Registrar distracción”</li>
+<li>Ladrones de tiempo <span>top 5 y “Tu mayor enemigo”</span></li>
+<li>Actividad reciente</li>
+<li>Insight</li>
+</ol>
+</div>
+<dl><dt>Modales</dt><dd><b>Distracción</b>: qué te distrajo (6 tipos), cuánto (5–60 min), nota. <b>Categoría de enfoque</b>. <b>Historial</b>: lista por periodo y “Borrar todo”.</dd><dt>Estados</dt><dd>Sin datos · en sesión · sesión &lt; 1 min no se guarda · sesión registrada</dd><dt>Chirría</dt><dd><span class="tag t-warn">idioma</span> “Productivity Score”, “Timer”. <span class="tag t-warn">ubicación</span> el Modo Enfoque es una acción diaria enterrada en Yo.</dd></dl>
+</article>
+
+<article class="screen" id="universidad">
+<div>
+<h3>Universidad</h3>
+<p class="where">Dentro de Yo y acceso directo desde Hoy · <code>UniversityScheduleScreen.tsx</code></p>
+<ol class="stack">
+<li>Cabecera <span>“Semestre 2027-1 · Editar fechas ›” y ＋ materia</span></li>
+<li>Aviso “Fechas estimadas” <span>hasta que el usuario confirme su semestre</span></li>
+<li>Alerta de evaluaciones <span>semana de evaluaciones (×1,5 horas), pre-evaluación (×1,25), o “n días para exámenes”</span></li>
+<li>Cifras <span>materias · horas/semana hechas/necesarias · % completado</span></li>
+<li>Pestañas Semana / Mes / Materias</li>
+<li><b>Semana</b> <span>‹ semana › con corte o “Fuera del semestre”, “Generar Plan de Estudio IA”, cuadrícula L–S por horas</span></li>
+<li><b>Mes</b> <span>calendario del mes actual, leyenda Clases / Estudio / Exámenes, eventos del día, próximos eventos</span></li>
+<li><b>Materias</b> <span>resumen semanal, tarjetas desplegables (profesor, horario, esta semana, notas, editar, eliminar), agregar</span></li>
+</ol>
+</div>
+<dl><dt>Modales</dt><dd><b>Fechas del semestre</b>: nombre, inicio, fin, 3 semanas de evaluación, errores en línea. <b>Materia</b>: código, nombre, créditos, tipo (5), color, profesor, sesiones de clase (día, inicio, fin, aula), notas, cálculo automático de horas de estudio. <b>Detalle de bloque</b> (Semana): completar, eliminar.</dd><dt>Estados</dt><dd>Sin materias · fechas estimadas · fuera del semestre · semana de evaluaciones</dd><dt>Chirría</dt><dd><span class="tag t-warn">duplicada</span> existe en dos pilas: desde Hoy “Atrás” vuelve a Hoy, desde Yo vuelve a Yo. <span class="tag t-bad">a11y</span> sus vistas internas casi no tienen roles.</dd></dl>
+</article>
+
+<article class="screen" id="acceso">
+<div>
+<h3>Iniciar sesión y Crear cuenta</h3>
+<p class="where">Sin sesión · <code>LoginScreen.tsx</code>, <code>SignupScreen.tsx</code></p>
+<ol class="stack">
+<li>Logo 🤖 “Life Coach AI” <span>“Inicia sesión para continuar” / “Únete a Life Coach AI”</span></li>
+<li>Campos <span>email, contraseña (mostrar); en registro también nombre y confirmar contraseña</span></li>
+<li>Términos <span>casilla en registro</span></li>
+<li>Botón principal y enlace a la otra pantalla</li>
+</ol>
+</div>
+<dl><dt>Estados</dt><dd>Error de validación · enviando · error del servidor</dd><dt>Chirría</dt><dd><span class="tag t-bad">a11y</span> 0 roles. <span class="tag t-warn">sin onboarding</span> tras registrarse se entra directo a Hoy vacío; no se pide semestre, horas de sueño ni primeros hábitos.</dd></dl>
+</article>
+</div>
+</section>
+
+<section class="band sec" id="globales">
+<div class="wrap">
+<h2>Estados que afectan a toda la app</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Estado</th><th>Cuándo</th><th>Qué se ve</th></tr></thead>
+<tbody>
+<tr><td data-l="Estado">Splash</td><td data-l="Cuándo">al abrir, mientras se restaura la sesión</td><td data-l="Qué se ve">“LC”, “Preparando tu día…”; a los 10 s “Esto está tardando más de lo normal” con Reintentar y Seguir sin conexión</td></tr>
+<tr><td data-l="Estado">Error de arranque</td><td data-l="Cuándo">configuración inválida o fallo al iniciar</td><td data-l="Qué se ve">“La app encontró un error”, mensaje técnico y Reintentar</td></tr>
+<tr><td data-l="Estado">Sin conexión</td><td data-l="Cuándo">con sesión y sin red</td><td data-l="Qué se ve">banda “Estás sin conexión” sobre todo; al tocarla, hoja que explica que el Coach no funciona; el resto sigue funcionando con datos locales</td></tr>
+<tr><td data-l="Estado">Sincronización</td><td data-l="Cuándo">en segundo plano</td><td data-l="Qué se ve">nada visible; hábitos, salud, universidad, bloques, chat y auditoría se respaldan en la nube; solo se nota al cerrar sesión con cambios pendientes</td></tr>
+<tr><td data-l="Estado">Notificaciones</td><td data-l="Cuándo">hora de cada hábito y 9:00</td><td data-l="Qué se ve">“⏰ Recordatorio” del hábito y “🤖 Tu Coach IA” con un consejo diario</td></tr>
+<tr><td data-l="Estado">Cambio de día</td><td data-l="Cuándo">a medianoche o al volver a la app</td><td data-l="Qué se ve">Hoy pasa al nuevo día y los hábitos diarios se desmarcan</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band sec" id="flujos">
+<div class="wrap">
+<h2>Flujos principales</h2>
+<div class="flows">
+<div class="flow"><h3>Primera vez</h3><div class="steps"><b>Splash</b><em>→</em><b>Crear cuenta</b><em>→</em><b>Hoy vacío</b><em>→</em><b>“Configura tu Universidad”</b><em>→</em><b>Materia</b><em>→</em><b>Fechas estimadas</b></div><p class="small muted">No hay bienvenida ni configuración inicial guiada.</p></div>
+<div class="flow"><h3>Planificar el día</h3><div class="steps"><b>Hoy</b><em>→</em><b>tocar 9:30</b><em>→</em><b>Modal bloque</b><em>→</em><b>Guardar</b><em>→</em><b>📌 notas</b><em>→</em><b>⬜ cumplido</b></div></div>
+<div class="flow"><h3>Crear un hábito</h3><div class="steps"><b>Hábitos</b><em>→</em><b>＋ o sugerencia</b><em>→</em><b>4 pasos</b><em>→</em><b>aparece en Hoy si tiene hora</b><em>→</em><b>recordatorio</b></div></div>
+<div class="flow"><h3>Pedírselo al Coach</h3><div class="steps"><b>Coach</b><em>→</em><b>“Tengo clase de Cálculo mañana a las 10”</b><em>→</em><b>sello “bloque agendado”</b><em>→</em><b>Hoy (sin enlace directo)</b></div></div>
+<div class="flow"><h3>Configurar el semestre</h3><div class="steps"><b>Yo o Hoy</b><em>→</em><b>Universidad</b><em>→</em><b>Editar fechas</b><em>→</em><b>errores en línea</b><em>→</em><b>Guardar</b><em>→</em><b>cortes y alertas</b></div></div>
+<div class="flow"><h3>Semana de estudio</h3><div class="steps"><b>Universidad</b><em>→</em><b>Semana</b><em>→</em><b>Generar Plan IA</b><em>→</em><b>bloques en la cuadrícula</b><em>→</em><b>aparecen en Hoy</b></div></div>
+<div class="flow"><h3>Sesión de enfoque</h3><div class="steps"><b>Yo</b><em>→</em><b>Auditoría</b><em>→</em><b>categoría</b><em>→</em><b>Iniciar</b><em>→</em><b>Terminar</b><em>→</em><b>score</b></div></div>
+<div class="flow"><h3>Registrar sueño</h3><div class="steps"><b>Yo</b><em>→</em><b>Salud</b><em>→</em><b>acosté / desperté / calidad</b><em>→</em><b>Guardar</b><em>→</em><b>racha y deuda</b></div></div>
+</div>
+</div>
+</section>
+
+<section class="band sec" id="datos">
+<div class="wrap">
+<h2>Qué datos maneja cada parte</h2>
+<p class="muted">Todo se guarda en el teléfono y se respalda en Supabase. Los IDs son UUID y las fechas son días locales (zona de Bogotá).</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Entidad</th><th>Campos que ve el usuario</th><th>Dónde aparece</th></tr></thead>
+<tbody>
+<tr><td data-l="Entidad">Bloque</td><td data-l="Campos">título, día de la semana, inicio, duración, tipo (clase / trabajo / otro), color, cumplido</td><td data-l="Dónde">Hoy, Coach</td></tr>
+<tr><td data-l="Entidad">Nota de bloque</td><td data-l="Campos">texto, hecha</td><td data-l="Dónde">Hoy</td></tr>
+<tr><td data-l="Entidad">Hábito / tarea</td><td data-l="Campos">título, área de vida (cuerpo, mente, carrera, alma, deporte, cuidado personal, hidratación), frecuencia, días, hora, hecho, prioridad (no editable)</td><td data-l="Dónde">Hábitos, Hoy, Coach, notificaciones</td></tr>
+<tr><td data-l="Entidad">Registro de sueño</td><td data-l="Campos">fecha, hora de acostarse y de despertar, duración, calidad, notas</td><td data-l="Dónde">Salud, Hoy</td></tr>
+<tr><td data-l="Entidad">Semestre</td><td data-l="Campos">nombre, inicio, fin, 3 semanas de evaluación, confirmado o estimado</td><td data-l="Dónde">Universidad, Hoy</td></tr>
+<tr><td data-l="Entidad">Materia</td><td data-l="Campos">código, nombre, créditos, tipo, color, profesor, notas, horas de clase y de estudio por semana</td><td data-l="Dónde">Universidad, Hoy</td></tr>
+<tr><td data-l="Entidad">Sesión de clase</td><td data-l="Campos">día, inicio, fin, aula</td><td data-l="Dónde">Universidad, Hoy</td></tr>
+<tr><td data-l="Entidad">Bloque de estudio</td><td data-l="Campos">materia, fecha, inicio, fin, tipo (estudio / repaso), sugerido por IA, completado</td><td data-l="Dónde">Universidad, Hoy</td></tr>
+<tr><td data-l="Entidad">Evento académico</td><td data-l="Campos">título, inicio, fin, tipo, corte, prioridad</td><td data-l="Dónde">Universidad (Mes), aviso de Hoy</td></tr>
+<tr><td data-l="Entidad">Mensaje del Coach</td><td data-l="Campos">rol, texto, acciones ejecutadas, error</td><td data-l="Dónde">Coach</td></tr>
+<tr><td data-l="Entidad">Entrada de auditoría</td><td data-l="Campos">enfoque o distracción, minutos, categoría, nota, hora</td><td data-l="Dónde">Auditoría</td></tr>
+<tr><td data-l="Entidad">Uso de apps</td><td data-l="Campos">app, tiempo, último uso, aperturas</td><td data-l="Dónde">Analítica (sin datos hoy)</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band sec" id="diseno">
+<div class="wrap">
+<h2>Sistema de diseño actual</h2>
+<p class="muted">Tokens en <code>src/theme/tokens.ts</code>, servidos por <code>useTheme()</code>. Cada muestra: claro a la izquierda, oscuro a la derecha. Fuente del sistema (no hay tipografía propia).</p>
+<div class="sw">
+<div class="chip"><div class="pair"><div style="background:#F8FAFC"></div><div style="background:#0B0C0F"></div></div><p>Fondo base<br><span>#F8FAFC · #0B0C0F</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#FFFFFF"></div><div style="background:#15171E"></div></div><p>Superficie 1<br><span>#FFFFFF · #15171E</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#F1F5F9"></div><div style="background:#1C1E26"></div></div><p>Superficie 2<br><span>#F1F5F9 · #1C1E26</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#4F46E5"></div><div style="background:#818CF8"></div></div><p>Marca<br><span>#4F46E5 · #818CF8</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#0EA5E9"></div><div style="background:#38BDF8"></div></div><p>Acento / salud<br><span>#0EA5E9 · #38BDF8</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#10B981"></div><div style="background:#34D399"></div></div><p>Éxito<br><span>#10B981 · #34D399</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#F59E0B"></div><div style="background:#FBBF24"></div></div><p>Aviso<br><span>#F59E0B · #FBBF24</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#EF4444"></div><div style="background:#F4726B"></div></div><p>Peligro<br><span>#EF4444 · #F4726B</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#0F172A"></div><div style="background:#F1F5F9"></div></div><p>Texto primario<br><span>#0F172A · #F1F5F9</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#475569"></div><div style="background:#94A3B8"></div></div><p>Texto secundario<br><span>#475569 · #94A3B8</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#4F46E5"></div><div style="background:#312E81"></div></div><p>Cabecera de marca<br><span>#4F46E5 · #312E81</span></p></div>
+<div class="chip"><div class="pair"><div style="background:#046C4E"></div><div style="background:#34D399"></div></div><p>Cabecera Hábitos<br><span>#046C4E · #34D399</span></p></div>
+</div>
+<div class="two" style="margin-top:24px">
+<div class="typo">
+<h3>Escala tipográfica</h3>
+<div><span>display / h1</span><b style="font-size:28px;line-height:1.2">28 · 700</b></div>
+<div><span>h2</span><b style="font-size:22px;font-weight:600">22 · 600</b></div>
+<div><span>h3</span><b style="font-size:18px;font-weight:600">18 · 600</b></div>
+<div><span>h4</span><b style="font-size:16px;font-weight:600">16 · 600</b></div>
+<div><span>body</span><span style="width:auto;font-size:15px;color:var(--ink)">15 · 400, también 500 y 600</span></div>
+<div><span>caption</span><span style="width:auto;font-size:13px;color:var(--ink)">13 · 400 / 500</span></div>
+<div><span>label</span><span style="width:auto;font-size:12px;font-weight:600;color:var(--ink)">12 · 600 (mínimo permitido)</span></div>
+</div>
+<div>
+<h3>Otras piezas</h3>
+<dl>
+<dt>Espaciado</dt><dd>… 12 · 16 · 24 · 32 · 48 (y menores)</dd>
+<dt>Escala</dt><dd><code>rs()</code> ajusta tamaños al ancho (0,85× a 1,25× sobre 375 px)</dd>
+<dt>Colores fijos</dt><dd>8 pasteles para bloques; colores por área de vida y prioridad con versión clara y oscura (AA); color propio de cada materia</dd>
+<dt>Compartidos</dt><dd>Splash, vista de error, banda sin conexión, cabecera de pantalla, vista de estado (vacío / error), mensaje markdown del Coach, barra de pestañas propia (56 px de alto, ícono + texto)</dd>
+<dt>Iconos</dt><dd>Ionicons solo en pestañas y Yo; el resto son emoji</dd>
+</dl>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band sec" id="deuda">
+<div class="wrap">
+<h2>Deuda de UX que el rediseño debería resolver</h2>
+<div class="debt">
+<div><h3>Arquitectura</h3>Universidad, Auditoría (Modo Enfoque) y Salud son de uso diario pero viven dentro de Yo. Universidad está duplicada en dos pilas. El futuro módulo de Metas aún no tiene lugar.</div>
+<div><h3>Primer uso</h3>No hay bienvenida: el usuario llega a un Hoy vacío. Falta una configuración guiada de semestre, sueño y primeros hábitos.</div>
+<div><h3>Hoy</h3>La agenda, que es el corazón de la app, queda apretada entre cabecera, banners y el widget flotante. Los solapes de 3 elementos no caben en 360 px.</div>
+<div><h3>Consistencia visual</h3>Cada pantalla tiene su propia cabecera: índigo en Hoy, verde en Hábitos, propia en Coach, ninguna en Yo, nativa en las secundarias. Emoji como iconos en casi todo. Rótulos en mayúsculas sostenidas.</div>
+<div><h3>Accesibilidad</h3>Hoy y Yo están etiquetados; Hábitos, Salud, Universidad, Login y Registro casi no tienen roles ni etiquetas para lectores de pantalla.</div>
+<div><h3>Lenguaje</h3>Mezcla de hábito, tarea, plan y acción; restos en inglés (Productivity Score, Timer); tono variable entre pantallas.</div>
+<div><h3>Motivación</h3>Hábitos no tiene racha ni historial por día; Salud sí. La puntuación de Auditoría es el único indicador global.</div>
+<div><h3>Coach</h3>Lo que crea el Coach no enlaza a donde quedó. Sin red el Coach se desactiva.</div>
+</div>
+</div>
+</section>
+
+<section class="band sec" id="restricciones">
+<div class="wrap">
+<h2>Restricciones para el rediseño</h2>
+<div class="two">
+<dl>
+<dt>Plataforma</dt><dd>Expo SDK 54 / React Native 0.81, sobre todo Android; no es una web (no hay URLs ni deep links)</dd>
+<dt>Navegación</dt><dd>React Navigation: pila raíz + 4 pestañas fijas + pila de Yo</dd>
+<dt>Tema</dt><dd>Todo color sale de tokens con versión clara y oscura; modo Sistema / Claro / Oscuro</dd>
+<dt>Tamaños</dt><dd>Objetivos táctiles ≥ 44–48 px, texto ≥ 12 px, contraste AA</dd>
+</dl>
+<dl>
+<dt>Idioma y hora</dt><dd>Español; días locales en la zona del usuario (Colombia, UTC-5)</dd>
+<dt>Sin conexión</dt><dd>Todo menos el Coach funciona sin red</dd>
+<dt>Pendiente técnico</dt><dd>Módulo nativo de uso de apps (Analítica); historial diario de hábitos (para rachas)</dd>
+<dt>Siguiente módulo</dt><dd>Metas: objetivos a largo plazo desglosados en pasos que aparecen en Hoy</dd>
+</dl>
+</div>
+<footer style="margin-top:28px">Levantado del código de la rama <code>ux/rediseno-movil</code> el 10 de diciembre de 2026 (commit 7c12ee4). Rutas de archivo relativas a la raíz del repositorio.</footer>
+</div>
+</section>
+</main>
+</body>
+</html>

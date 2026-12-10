@@ -236,6 +236,9 @@ export const UniversityScheduleScreen = () => {
             <TouchableOpacity
               key={tab.id}
               onPress={() => setActiveTab(tab.id)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: activeTab === tab.id }}
+              accessibilityLabel={tab.label}
               style={[
                 styles.tab,
                 activeTab === tab.id && styles.tabActive,
@@ -417,6 +420,7 @@ const makeStyles = (T: UniversidadTheme) =>
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    minHeight: 48,
     paddingVertical: T.spacing.sm + 2,
     borderRadius: T.borderRadius.pill,
     gap: T.spacing.xs,

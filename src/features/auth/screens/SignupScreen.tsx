@@ -29,8 +29,8 @@ export const SignupScreen = ({ onNavigateToLogin }: SignupScreenProps) => {
   const handleSignup = useCallback(async () => {
     setValidationError(''); clearError();
     if (!name.trim()) { setValidationError('Por favor ingresa tu nombre'); return; }
-    if (!email.trim()) { setValidationError('Por favor ingresa tu email'); return; }
-    if (!validateEmail(email)) { setValidationError('Email no válido'); return; }
+    if (!email.trim()) { setValidationError('Escribe tu correo electrónico'); return; }
+    if (!validateEmail(email)) { setValidationError('Ese correo no parece válido. Revísalo'); return; }
     if (!password) { setValidationError('Por favor crea una contraseña'); return; }
     if (password.length < 6) { setValidationError('La contraseña debe tener al menos 6 caracteres'); return; }
     if (password !== confirmPassword) { setValidationError('Las contraseñas no coinciden'); return; }
@@ -54,11 +54,18 @@ export const SignupScreen = ({ onNavigateToLogin }: SignupScreenProps) => {
           secureTextEntry={opts.secure || false} keyboardType={opts.keyboard || 'default'}
           autoCapitalize={opts.autoCapitalize || 'words'} editable={!isSigningUp}
           value={value} onChangeText={onChange}
+          accessibilityLabel={opts.label}
           onFocus={() => { setFocusedField(field); setValidationError(''); }}
           onBlur={() => setFocusedField(null)}
         />
         {opts.hasEye && (
-          <TouchableOpacity style={styles.eye} onPress={() => opts.toggle && opts.toggle()} activeOpacity={0.7}>
+          <TouchableOpacity
+            style={styles.eye}
+            onPress={() => opts.toggle && opts.toggle()}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={opts.show ? `Ocultar ${String(opts.label).toLowerCase()}` : `Mostrar ${String(opts.label).toLowerCase()}`}
+          >
             <Text style={{ fontSize: rs(20) }}>{opts.show ? '🙈' : '👁️'}</Text>
           </TouchableOpacity>
         )}
@@ -78,23 +85,30 @@ export const SignupScreen = ({ onNavigateToLogin }: SignupScreenProps) => {
             <Text style={[styles.subtitle, { color: colors.text.secondary }]}>Únete a Life Coach AI</Text>
           </View>
           <View style={[styles.card, { backgroundColor: colors.bg.surface1, borderColor: colors.border.subtle, borderRadius: radius.lg, padding: width > 480 ? rs(24) : spacing.lg }]}>
-            {errorMessage && (
-              <View style={[styles.errorBox, { backgroundColor: colors.danger.soft, borderColor: colors.danger.DEFAULT }]}>
-                <Text style={[styles.errorText, { color: colors.danger.DEFAULT }]}>{errorMessage}</Text>
+            {!!errorMessage && (
+              <View accessibilityRole="alert" accessibilityLiveRegion="polite" style={[styles.errorBox, { backgroundColor: colors.danger.soft, borderColor: colors.danger.DEFAULT }]}>
+                <Text style={[styles.errorText, { color: colors.danger.text }]}>{errorMessage}</Text>
               </View>
             )}
             {commonInput('name', name, setName, { label: 'Nombre', placeholder: 'Tu nombre' })}
-            {commonInput('email', email, setEmail, { label: 'Email', placeholder: 'tu@email.com', keyboard: 'email-address', autoCapitalize: 'none' })}
+            {commonInput('email', email, setEmail, { label: 'Correo electrónico', placeholder: 'tu@email.com', keyboard: 'email-address', autoCapitalize: 'none' })}
             {commonInput('password', password, setPassword, { label: 'Contraseña', placeholder: '••••••••', secure: !showPassword, hasEye: true, show: showPassword, toggle: () => setShowPassword(p => !p) })}
             {commonInput('confirm', confirmPassword, setConfirmPassword, { label: 'Confirmar contraseña', placeholder: '••••••••', secure: !showConfirmPassword, hasEye: true, show: showConfirmPassword, toggle: () => setShowConfirmPassword(p => !p) })}
-            <TouchableOpacity style={styles.termsRow} onPress={() => setAgreeToTerms(!agreeToTerms)} activeOpacity={0.8}>
+            <TouchableOpacity
+              style={styles.termsRow}
+              onPress={() => setAgreeToTerms(!agreeToTerms)}
+              activeOpacity={0.8}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: agreeToTerms }}
+              accessibilityLabel="Acepto los Términos de Servicio y la Política de Privacidad"
+            >
               <View style={[styles.checkbox, { borderColor: colors.border.default, backgroundColor: colors.bg.surface2 }, agreeToTerms && { backgroundColor: colors.brand.primary, borderColor: colors.brand.primary }]}>
                 {agreeToTerms && <Text style={{ color: colors.text.inverse, fontSize: 13, fontWeight: '800' }}>✓</Text>}
               </View>
               <Text style={[styles.termsText, { color: colors.text.secondary }]}>Acepto los Términos de Servicio y Política de Privacidad</Text>
             </TouchableOpacity>
             <Animated.View style={{ transform: [{ scale: buttonScale }] }}>
-              <TouchableOpacity onPress={handleSignup} disabled={isSigningUp} activeOpacity={0.9} onPressIn={() => animatePress(0.96)} onPressOut={() => animatePress(1)}>
+              <TouchableOpacity onPress={handleSignup} disabled={isSigningUp} activeOpacity={0.9} accessibilityRole="button" accessibilityLabel="Crear cuenta" accessibilityState={{ disabled: isSigningUp, busy: isSigningUp }} onPressIn={() => animatePress(0.96)} onPressOut={() => animatePress(1)}>
                 <LinearGradient colors={[colors.brand.primary, colors.brand.accent]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={[styles.btn, { borderRadius: radius.pill }]}>
                   {isSigningUp ? <ActivityIndicator color={colors.text.inverse} /> : <Text style={[styles.btnText, { color: colors.text.inverse, fontSize: typography.h4.fontSize }]}>Crear cuenta</Text>}
                 </LinearGradient>
@@ -102,7 +116,7 @@ export const SignupScreen = ({ onNavigateToLogin }: SignupScreenProps) => {
             </Animated.View>
             <View style={styles.footerRow}>
               <Text style={[styles.secondaryText, { color: colors.text.secondary }]}>¿Ya tienes cuenta?</Text>
-              <TouchableOpacity onPress={onNavigateToLogin} activeOpacity={0.7}>
+              <TouchableOpacity onPress={onNavigateToLogin} activeOpacity={0.7} accessibilityRole="link" accessibilityLabel="Iniciar sesión" style={styles.linkTouch}>
                 <Text style={[styles.linkText, { color: colors.brand.primary }]}>Iniciar sesión</Text>
               </TouchableOpacity>
             </View>
@@ -127,12 +141,13 @@ const styles = StyleSheet.create({
   fieldGroup: { marginBottom: 14 },
   label: { fontWeight: '600', marginBottom: 8 },
   wrap: { position: 'relative' },
-  input: { borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, paddingRight: 44 },
-  eye: { position: 'absolute', right: 10, top: 10, padding: 4 },
-  termsRow: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 14, gap: 10 },
-  checkbox: { width: 22, height: 22, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
+  input: { minHeight: 48, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, paddingRight: 52 },
+  eye: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 48, alignItems: 'center', justifyContent: 'center' },
+  termsRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', marginBottom: 14, gap: 10 },
+  linkTouch: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 4 },
+  checkbox: { width: 24, height: 24, borderRadius: 6, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   termsText: { flex: 1, fontSize: 12, lineHeight: 18 },
-  btn: { paddingVertical: 13, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
+  btn: { minHeight: 48, paddingVertical: 13, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   btnText: { fontWeight: '800' },
   footerRow: { marginTop: 14, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   secondaryText: { fontSize: 13 },

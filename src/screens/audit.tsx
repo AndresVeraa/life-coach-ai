@@ -19,6 +19,7 @@ import {
   AuditEntry,
 } from '../features/audit/types';
 import { useTheme } from '@/theme/ThemeContext';
+import { fs, scaleFontStyles } from '@/theme/fontScale';
 import type { ColorPalette } from '@/theme/tokens';
 
 // ── Helpers ──
@@ -43,8 +44,9 @@ type TimeRange = 'day' | 'week' | 'month';
 const TIME_PRESETS = [5, 10, 15, 20, 30, 45, 60];
 
 export default function Audit() {
-  const { colors } = useTheme();
-  const styles = useMemo(() => makeStyles(colors), [colors]);
+  const { colors, fontScale } = useTheme();
+  // Estilos propios escalados con el Tamaño de letra de Yo
+  const styles = useMemo(() => scaleFontStyles(makeStyles(colors), fontScale), [colors, fontScale]);
   const { width: W } = useWindowDimensions();
   const { addEntry, getStats, getEntries, clearHistory } = useAuditStore();
 
@@ -176,7 +178,7 @@ export default function Audit() {
             accessibilityRole="button"
             accessibilityLabel="Ver historial"
           >
-            <Text style={{ fontSize: 18 }}>📋</Text>
+            <Text style={{ fontSize: fs(18, fontScale) }}>📋</Text>
           </TouchableOpacity>
         </View>
 
@@ -186,6 +188,8 @@ export default function Audit() {
             <TouchableOpacity
               key={r}
               onPress={() => setRange(r)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: range === r }}
               style={[
                 styles.rangeTab,
                 range === r && styles.rangeTabActive,
@@ -206,7 +210,7 @@ export default function Audit() {
 
         {/* ══ ÍNDICE DE ATENCIÓN ══ */}
         <View style={[styles.card, { alignItems: 'center', paddingVertical: 20 }]}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text.secondary, marginBottom: 6 }}>
+          <Text style={{ fontSize: fs(13, fontScale), fontWeight: '600', color: colors.text.secondary, marginBottom: 6 }}>
             Índice de atención
           </Text>
           <View style={[styles.scoreBadge, { backgroundColor: scoreBg }]}>
@@ -217,7 +221,7 @@ export default function Audit() {
               {score === null ? '—' : score}
             </Text>
           </View>
-          <Text style={{ fontSize: 12, color: colors.text.secondary, marginTop: 6 }}>
+          <Text style={{ fontSize: fs(12, fontScale), color: colors.text.secondary, marginTop: 6 }}>
             {score === null ? 'Sin datos aún: haz una sesión de enfoque' :
              score >= 80 ? '🔥 ¡Imparable!' :
              score >= 60 ? '💪 Vas bien' :
@@ -227,17 +231,17 @@ export default function Audit() {
           {/* Mini stats */}
           <View style={styles.miniStatsRow}>
             <View style={[styles.miniStat, { backgroundColor: colors.success.soft }]}>
-              <Text style={{ fontSize: 14 }}>🎯</Text>
+              <Text style={{ fontSize: fs(14, fontScale) }}>🎯</Text>
               <Text style={[styles.miniStatValue, { color: colors.success.text }]}>{formatMinutes(stats.focusTime)}</Text>
               <Text style={styles.miniStatLabel}>Enfoque</Text>
             </View>
             <View style={[styles.miniStat, { backgroundColor: colors.danger.soft }]}>
-              <Text style={{ fontSize: 14 }}>💀</Text>
+              <Text style={{ fontSize: fs(14, fontScale) }}>💀</Text>
               <Text style={[styles.miniStatValue, { color: colors.danger.text }]}>{formatMinutes(stats.lostTime)}</Text>
               <Text style={styles.miniStatLabel}>Perdido</Text>
             </View>
             <View style={[styles.miniStat, { backgroundColor: colors.brand.primarySoft }]}>
-              <Text style={{ fontSize: 14 }}>📊</Text>
+              <Text style={{ fontSize: fs(14, fontScale) }}>📊</Text>
               <Text style={[styles.miniStatValue, { color: colors.brand.primary }]}>{stats.sessionCount}</Text>
               <Text style={styles.miniStatLabel}>Sesiones</Text>
             </View>
@@ -251,9 +255,13 @@ export default function Audit() {
           {/* Focus category */}
           <TouchableOpacity
             onPress={() => !timerRunning && setShowFocusPicker(true)}
+            disabled={timerRunning}
+            accessibilityRole="button"
+            accessibilityLabel={`En qué te enfocas: ${focusCategory}. Cambiar`}
+            accessibilityState={{ disabled: timerRunning }}
             style={styles.focusCatBtn}
           >
-            <Text style={{ fontSize: 13, color: colors.brand.primary, fontWeight: '600' }}>
+            <Text style={{ fontSize: fs(13, fontScale), color: colors.brand.primary, fontWeight: '600' }}>
               {FOCUS_CATEGORIES.find((c) => c.label === focusCategory)?.emoji || '📚'} {focusCategory} ▾
             </Text>
           </TouchableOpacity>
@@ -264,7 +272,7 @@ export default function Audit() {
               {formatTimer(timerSeconds)}
             </Text>
             {timerRunning && (
-              <Text style={{ fontSize: 12, color: colors.success.text, marginTop: 2 }}>
+              <Text style={{ fontSize: fs(12, fontScale), color: colors.success.text, marginTop: 2 }}>
                 ● EN SESIÓN
               </Text>
             )}
@@ -272,15 +280,15 @@ export default function Audit() {
 
           {/* Timer buttons */}
           {!timerRunning ? (
-            <TouchableOpacity onPress={startTimer} style={styles.startBtn} activeOpacity={0.8}>
+            <TouchableOpacity onPress={startTimer} style={styles.startBtn} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Empezar a contar el tiempo de enfoque">
               <Text style={styles.startBtnText}>▶ Empezar a contar</Text>
             </TouchableOpacity>
           ) : (
             <View style={styles.timerActions}>
-              <TouchableOpacity onPress={stopTimer} style={styles.stopBtn} activeOpacity={0.8}>
+              <TouchableOpacity onPress={stopTimer} style={styles.stopBtn} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Terminar y guardar la sesión">
                 <Text style={styles.stopBtnText}>⏹ Terminar</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={cancelTimer} style={styles.cancelBtn} activeOpacity={0.8}>
+              <TouchableOpacity onPress={cancelTimer} style={styles.cancelBtn} activeOpacity={0.8} accessibilityRole="button" accessibilityLabel="Cancelar la sesión sin guardar">
                 <Text style={styles.cancelBtnText}>✕ Cancelar</Text>
               </TouchableOpacity>
             </View>
@@ -290,22 +298,24 @@ export default function Audit() {
         {/* ══ QUICK DISTRACTION ══ */}
         <TouchableOpacity
           onPress={() => setShowDistractionModal(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Anotar una distracción"
           style={styles.distractionBtn}
           activeOpacity={0.8}
         >
-          <Text style={{ fontSize: 18 }}>🚨</Text>
+          <Text style={{ fontSize: fs(18, fontScale) }}>🚨</Text>
           <View style={{ flex: 1, marginLeft: 10 }}>
             <Text style={styles.distractionBtnTitle}>Anotar una distracción</Text>
             <Text style={styles.distractionBtnSub}>Perdí tiempo en algo...</Text>
           </View>
-          <Text style={{ fontSize: 16, color: colors.danger.text }}>+</Text>
+          <Text style={{ fontSize: fs(16, fontScale), color: colors.danger.text }}>+</Text>
         </TouchableOpacity>
 
         {/* ══ DISTRACTION RADAR ══ */}
         {distractionRadar.length > 0 && (
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>🔍 Lo que más te distrae</Text>
-            <Text style={{ fontSize: 12, color: colors.text.secondary, marginBottom: 10 }}>
+            <Text style={{ fontSize: fs(12, fontScale), color: colors.text.secondary, marginBottom: 10 }}>
               Tu mayor enemigo: <Text style={{ fontWeight: '700', color: colors.danger.text }}>{stats.topDistraction}</Text>
             </Text>
             {distractionRadar.map(([cat, mins], idx) => {
@@ -321,9 +331,9 @@ export default function Audit() {
               return (
                 <View key={cat} style={styles.radarItem}>
                   <View style={styles.radarLabel}>
-                    <Text style={{ fontSize: 16 }}>{config?.emoji || '❓'}</Text>
-                    <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text.primary, marginLeft: 8, flex: 1 }}>{cat}</Text>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: colors.danger.text }}>{formatMinutes(mins)}</Text>
+                    <Text style={{ fontSize: fs(16, fontScale) }}>{config?.emoji || '❓'}</Text>
+                    <Text style={{ fontSize: fs(12, fontScale), fontWeight: '600', color: colors.text.primary, marginLeft: 8, flex: 1 }}>{cat}</Text>
+                    <Text style={{ fontSize: fs(12, fontScale), fontWeight: '700', color: colors.danger.text }}>{formatMinutes(mins)}</Text>
                   </View>
                   <View style={styles.radarBarBg}>
                     <View
@@ -353,15 +363,15 @@ export default function Audit() {
                   { backgroundColor: entry.type === 'focus' ? colors.success.DEFAULT : colors.danger.DEFAULT },
                 ]} />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '600', color: colors.text.primary }}>
+                  <Text style={{ fontSize: fs(12, fontScale), fontWeight: '600', color: colors.text.primary }}>
                     {entry.type === 'focus' ? '🎯' : '💀'} {entry.category}
                   </Text>
                   {entry.note ? (
-                    <Text style={{ fontSize: 12, color: colors.text.secondary }}>{entry.note}</Text>
+                    <Text style={{ fontSize: fs(12, fontScale), color: colors.text.secondary }}>{entry.note}</Text>
                   ) : null}
                 </View>
                 <Text style={{
-                  fontSize: 12,
+                  fontSize: fs(12, fontScale),
                   fontWeight: '700',
                   color: entry.type === 'focus' ? colors.success.text : colors.danger.text,
                 }}>
@@ -374,10 +384,10 @@ export default function Audit() {
 
         {/* ══ TIP ══ */}
         <View style={[styles.card, { backgroundColor: colors.warning.soft, borderColor: colors.warning.DEFAULT }]}>
-          <Text style={{ fontSize: 13, fontWeight: '600', color: colors.danger.text }}>
+          <Text style={{ fontSize: fs(13, fontScale), fontWeight: '600', color: colors.danger.text }}>
             💡 Insight
           </Text>
-          <Text style={{ fontSize: 12, color: colors.danger.text, marginTop: 4, lineHeight: 17 }}>
+          <Text style={{ fontSize: fs(12, fontScale), color: colors.danger.text, marginTop: 4, lineHeight: fs(17, fontScale) }}>
             {score === null
               ? 'Usa el Modo Enfoque para registrar tu primera sesión y ver tu puntuación.'
               : score >= 70
@@ -395,8 +405,8 @@ export default function Audit() {
           <View style={[styles.modalContent, { maxHeight: '85%' }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>🚨 Anotar una distracción</Text>
-              <TouchableOpacity onPress={() => setShowDistractionModal(false)}>
-                <Text style={{ fontSize: 20, color: colors.text.secondary }}>✕</Text>
+              <TouchableOpacity onPress={() => setShowDistractionModal(false)} accessibilityRole="button" accessibilityLabel="Cerrar" style={styles.closeBtn}>
+                <Text style={{ fontSize: fs(20, fontScale), color: colors.text.secondary }}>✕</Text>
               </TouchableOpacity>
             </View>
 
@@ -409,6 +419,8 @@ export default function Audit() {
                   <TouchableOpacity
                     key={key}
                     onPress={() => setSelectedDistractionCat(key)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
                     style={[
                       styles.catChip,
                       {
@@ -417,9 +429,9 @@ export default function Audit() {
                       },
                     ]}
                   >
-                    <Text style={{ fontSize: 18 }}>{cat.emoji}</Text>
+                    <Text style={{ fontSize: fs(18, fontScale) }}>{cat.emoji}</Text>
                     <Text style={{
-                      fontSize: 12,
+                      fontSize: fs(12, fontScale),
                       fontWeight: '600',
                       color: selected ? colors.text.primary : cat.color,
                       marginTop: 2,
@@ -437,6 +449,8 @@ export default function Audit() {
                 <TouchableOpacity
                   key={t}
                   onPress={() => setDistractionMinutes(t)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected: distractionMinutes === t }}
                   style={[
                     styles.timeChip,
                     distractionMinutes === t && { backgroundColor: colors.danger.soft, borderColor: colors.danger.DEFAULT },
@@ -457,11 +471,12 @@ export default function Audit() {
               value={distractionNote}
               onChangeText={setDistractionNote}
               placeholder="Ej: Scrolleando Instagram..."
+              accessibilityLabel="Nota sobre la distracción (opcional)"
               placeholderTextColor={colors.text.secondary}
               style={styles.noteInput}
             />
 
-            <TouchableOpacity onPress={submitDistraction} style={styles.submitBtn} activeOpacity={0.8}>
+            <TouchableOpacity onPress={submitDistraction} style={styles.submitBtn} activeOpacity={0.8} accessibilityRole="button">
               <Text style={styles.submitBtnText}>
                 💀 Registrar -{formatMinutes(distractionMinutes)}
               </Text>
@@ -476,8 +491,8 @@ export default function Audit() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>🧠 ¿En qué te vas a enfocar?</Text>
-              <TouchableOpacity onPress={() => setShowFocusPicker(false)}>
-                <Text style={{ fontSize: 20, color: colors.text.secondary }}>✕</Text>
+              <TouchableOpacity onPress={() => setShowFocusPicker(false)} accessibilityRole="button" accessibilityLabel="Cerrar" style={styles.closeBtn}>
+                <Text style={{ fontSize: fs(20, fontScale), color: colors.text.secondary }}>✕</Text>
               </TouchableOpacity>
             </View>
             {FOCUS_CATEGORIES.map((cat) => (
@@ -487,13 +502,16 @@ export default function Audit() {
                   setFocusCategory(cat.label);
                   setShowFocusPicker(false);
                 }}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: focusCategory === cat.label }}
+                accessibilityLabel={cat.label}
                 style={[
                   styles.focusPickItem,
                   focusCategory === cat.label && { backgroundColor: colors.brand.primarySoft },
                 ]}
               >
-                <Text style={{ fontSize: 22 }}>{cat.emoji}</Text>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.text.primary, marginLeft: 12 }}>
+                <Text style={{ fontSize: fs(22, fontScale) }}>{cat.emoji}</Text>
+                <Text style={{ fontSize: fs(14, fontScale), fontWeight: '600', color: colors.text.primary, marginLeft: 12 }}>
                   {cat.label}
                 </Text>
                 {focusCategory === cat.label && (
@@ -511,14 +529,14 @@ export default function Audit() {
           <View style={[styles.modalContent, { maxHeight: '80%' }]}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>📋 Historial</Text>
-              <TouchableOpacity onPress={() => setShowHistory(false)}>
-                <Text style={{ fontSize: 20, color: colors.text.secondary }}>✕</Text>
+              <TouchableOpacity onPress={() => setShowHistory(false)} accessibilityRole="button" accessibilityLabel="Cerrar" style={styles.closeBtn}>
+                <Text style={{ fontSize: fs(20, fontScale), color: colors.text.secondary }}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <ScrollView style={{ maxHeight: 400 }}>
               {entries.length === 0 ? (
-                <Text style={{ textAlign: 'center', color: colors.text.secondary, marginVertical: 30, fontSize: 13 }}>
+                <Text style={{ textAlign: 'center', color: colors.text.secondary, marginVertical: 30, fontSize: fs(13, fontScale) }}>
                   No hay registros en este período
                 </Text>
               ) : (
@@ -529,10 +547,10 @@ export default function Audit() {
                       { backgroundColor: entry.type === 'focus' ? colors.success.DEFAULT : colors.danger.DEFAULT },
                     ]} />
                     <View style={{ flex: 1 }}>
-                      <Text style={{ fontSize: 13, fontWeight: '600', color: colors.text.primary }}>
+                      <Text style={{ fontSize: fs(13, fontScale), fontWeight: '600', color: colors.text.primary }}>
                         {entry.type === 'focus' ? '🎯 Enfoque' : '💀 Distracción'}: {entry.category}
                       </Text>
-                      <Text style={{ fontSize: 12, color: colors.text.secondary }}>
+                      <Text style={{ fontSize: fs(12, fontScale), color: colors.text.secondary }}>
                         {new Date(entry.timestamp).toLocaleString('es', {
                           hour: '2-digit',
                           minute: '2-digit',
@@ -543,7 +561,7 @@ export default function Audit() {
                       </Text>
                     </View>
                     <Text style={{
-                      fontSize: 13,
+                      fontSize: fs(13, fontScale),
                       fontWeight: '700',
                       color: entry.type === 'focus' ? colors.success.text : colors.danger.text,
                     }}>
@@ -573,6 +591,8 @@ export default function Audit() {
                     ]
                   );
                 }}
+                accessibilityRole="button"
+                accessibilityLabel="Borrar todo el historial"
                 style={styles.clearBtn}
               >
                 <Text style={styles.clearBtnText}>🗑️ Borrar todo el historial</Text>
@@ -608,7 +628,7 @@ const makeStyles = (colors: ColorPalette) =>
     borderRadius: 10,
     padding: 3,
   },
-  rangeTab: { flex: 1, paddingVertical: 6, borderRadius: 8, alignItems: 'center' },
+  rangeTab: { flex: 1, minHeight: 44, justifyContent: 'center', borderRadius: 8, alignItems: 'center' },
   rangeTabActive: { backgroundColor: colors.bg.surface1 },
   rangeTabText: { fontSize: 12, fontWeight: '600', color: colors.text.secondary },
   rangeTabTextActive: { color: colors.warning.text },
@@ -642,6 +662,7 @@ const makeStyles = (colors: ColorPalette) =>
 
   // Focus timer
   focusCatBtn: {
+    minHeight: 48, justifyContent: 'center',
     paddingHorizontal: 14, paddingVertical: 6,
     backgroundColor: colors.brand.primarySoft, borderRadius: 20, marginBottom: 12,
   },
@@ -652,7 +673,9 @@ const makeStyles = (colors: ColorPalette) =>
   },
   timerText: { fontSize: 26, fontWeight: '800', fontVariant: ['tabular-nums'] },
 
+  closeBtn: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   startBtn: {
+    minHeight: 48, justifyContent: 'center',
     backgroundColor: colors.brand.primary,
     paddingHorizontal: 30, paddingVertical: 12,
     borderRadius: 12,
@@ -661,11 +684,13 @@ const makeStyles = (colors: ColorPalette) =>
 
   timerActions: { flexDirection: 'row', gap: 10 },
   stopBtn: {
+    minHeight: 48, justifyContent: 'center',
     backgroundColor: colors.success.DEFAULT,
     paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12,
   },
   stopBtnText: { color: colors.text.primary, fontWeight: '700', fontSize: 14 },
   cancelBtn: {
+    minHeight: 48, justifyContent: 'center',
     backgroundColor: colors.bg.surface2,
     paddingHorizontal: 18, paddingVertical: 12, borderRadius: 12,
   },
@@ -673,6 +698,7 @@ const makeStyles = (colors: ColorPalette) =>
 
   // Distraction button
   distractionBtn: {
+    minHeight: 56,
     flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.danger.soft, borderRadius: 14, padding: 14,
     borderWidth: 1, borderColor: colors.danger.DEFAULT, marginBottom: 10,
@@ -718,14 +744,14 @@ const makeStyles = (colors: ColorPalette) =>
     flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10,
   },
   catChip: {
-    width: '30%', alignItems: 'center', paddingVertical: 10,
+    width: '30%', minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingVertical: 10,
     borderRadius: 12, borderWidth: 1,
   },
 
   // Time presets
   timePresets: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   timeChip: {
-    paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10,
+    minHeight: 48, minWidth: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10,
     borderWidth: 1, borderColor: colors.bg.surface3, backgroundColor: colors.bg.surface2,
   },
   timeChipText: { fontSize: 12, fontWeight: '600', color: colors.text.primary },
@@ -733,20 +759,20 @@ const makeStyles = (colors: ColorPalette) =>
   // Note input
   noteInput: {
     borderWidth: 1, borderColor: colors.bg.surface3, borderRadius: 10,
-    padding: 10, fontSize: 13, color: colors.text.primary, marginBottom: 14,
+    minHeight: 48, padding: 10, fontSize: 15, color: colors.text.primary, marginBottom: 14,
     backgroundColor: colors.bg.surface2,
   },
 
   // Submit
   submitBtn: {
     backgroundColor: colors.danger.DEFAULT, borderRadius: 12,
-    paddingVertical: 13, alignItems: 'center',
+    minHeight: 48, justifyContent: 'center', paddingVertical: 13, alignItems: 'center',
   },
   submitBtnText: { color: colors.text.primary, fontWeight: '700', fontSize: 14 },
 
   // Focus category picker
   focusPickItem: {
-    flexDirection: 'row', alignItems: 'center',
+    flexDirection: 'row', alignItems: 'center', minHeight: 48,
     paddingVertical: 12, paddingHorizontal: 12,
     borderRadius: 10, marginBottom: 4,
   },
@@ -758,7 +784,7 @@ const makeStyles = (colors: ColorPalette) =>
   },
   historyDot: { width: 8, height: 8, borderRadius: 4, marginRight: 10 },
   clearBtn: {
-    marginTop: 12, paddingVertical: 10, alignItems: 'center',
+    marginTop: 12, minHeight: 48, justifyContent: 'center', paddingVertical: 10, alignItems: 'center',
     borderRadius: 10, backgroundColor: colors.danger.soft,
   },
   clearBtnText: { fontSize: 12, fontWeight: '600', color: colors.danger.text },
