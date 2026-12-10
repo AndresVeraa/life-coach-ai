@@ -11,6 +11,7 @@ import {
   Keyboard,
   Dimensions,
   PanResponder,
+  Pressable,
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,14 +25,30 @@ import { useClasesParaTimeline, ClaseTimeline, useUniversityStats, useProximaCla
 import { useUniversityStore, useDaysUntilNextEvaluation } from '../features/agenda/university.store';
 import { useTheme } from '@/theme/ThemeContext';
 import type { ColorPalette } from '@/theme/tokens';
+import { useToday } from '@/shared/hooks/useToday';
+import { addDaysToKey, toLocalDateKey } from '@/shared/utils/date';
+import {
+  HOUR_HEIGHT,
+  MIN_ITEM_MINUTES,
+  computeRange,
+  findPrepSlots,
+  formatHourDecimal,
+  gridHours,
+  hoursToMinutes,
+  layoutTimeline,
+  minuteToY,
+  rangeHeight,
+  type TimeSpan,
+} from '@/features/home/timeline';
 
 type NavigationProp = NativeStackNavigationProp<any>;
 
 const DAYS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const FULL_DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-const HOURS_START = 5;
-const HOURS_END = 23;
-const HOUR_HEIGHT = 64;
+/** Ancho de la columna de horas a la izquierda de la línea de tiempo */
+const TIME_GUTTER = 48;
+/** Mitad de la altura de las líneas marcadoras (ahora, despertar, dormir) */
+const MARKER_HALF = 11;
 
 const BLOCK_TYPES: { label: string; value: ScheduleBlock['type'] }[] = [
   { label: '📚 Clase', value: 'class' },
@@ -39,14 +56,25 @@ const BLOCK_TYPES: { label: string; value: ScheduleBlock['type'] }[] = [
   { label: '📌 Otro', value: 'other' },
 ];
 
-// Generar opciones de hora cada 30 min para el picker
-const TIME_OPTIONS: { label: string; value: number }[] = [];
-for (let h = HOURS_START; h <= HOURS_END; h++) {
-  TIME_OPTIONS.push({ label: `${h.toString().padStart(2, '0')}:00`, value: h });
-  if (h < HOURS_END) {
-    TIME_OPTIONS.push({ label: `${h.toString().padStart(2, '0')}:30`, value: h + 0.5 });
-  }
-}
+// Opciones de hora cada 15 min (00:00 → 24:00) para el selector
+const TIME_OPTIONS: { label: string; value: number }[] = Array.from({ length: 97 }, (_, i) => ({
+  label: formatHourDecimal(i / 4),
+  value: i / 4,
+}));
+const START_TIME_OPTIONS = TIME_OPTIONS.filter((t) => t.value < 24);
+
+type ScheduledTaskItem = ReturnType<typeof useTasksStore.getState>['tasks'][number] & {
+  hour: number;
+  isHabit?: boolean;
+};
+
+type TimelineItem = TimeSpan &
+  (
+    | { kind: 'block'; key: string; block: ScheduleBlock }
+    | { kind: 'clase'; key: string; clase: ClaseTimeline }
+    | { kind: 'task'; key: string; task: ScheduledTaskItem }
+    | { kind: 'prep'; key: string; title: string; color: string }
+  );
 
 // Responsive helper
 const rs = (base: number, w: number) => {
@@ -63,9 +91,10 @@ export default function Home() {
   const { width: W } = useWindowDimensions();
   const isSmallScreen = W < 360;
   
-  const now = useRef(new Date());
+  // Día local actual; se actualiza solo a medianoche y al volver a la app
+  const { key: todayKeyStr, dayIndex: todayIndex } = useToday();
   const [currentTime, setCurrentTime] = useState(new Date());
-  const [selectedDay, setSelectedDay] = useState(now.current.getDay());
+  const [selectedDay, setSelectedDay] = useState(todayIndex);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingBlock, setEditingBlock] = useState<ScheduleBlock | null>(null);
 
@@ -146,10 +175,24 @@ export default function Home() {
   const bedHour = useMemo(() => timeToDecimal(targetBedTime), [targetBedTime]);
   const todayLog = getTodayLog();
 
-  // Resetear hábitos diarios al cambiar de día
+  // Cambio de día (medianoche o app reabierta otro día): si se veía "hoy",
+  // pasar al nuevo hoy y reiniciar los hábitos diarios.
+  const prevTodayRef = useRef({ key: todayKeyStr, dayIndex: todayIndex });
   useEffect(() => {
+    const prev = prevTodayRef.current;
+    if (prev.key !== todayKeyStr) {
+      prevTodayRef.current = { key: todayKeyStr, dayIndex: todayIndex };
+      setSelectedDay((d) => (d === prev.dayIndex ? todayIndex : d));
+      setCurrentTime(new Date());
+    }
     checkDailyReset();
-  }, []);
+  }, [todayKeyStr, todayIndex, checkDailyReset]);
+
+  // Fecha (local) del día elegido dentro de la semana actual
+  const selectedDateKey = useMemo(
+    () => addDaysToKey(todayKeyStr, selectedDay - todayIndex),
+    [todayKeyStr, todayIndex, selectedDay]
+  );
 
   // Actualizar reloj cada minuto
   useEffect(() => {
@@ -160,14 +203,6 @@ export default function Home() {
     return () => clearInterval(interval);
   }, []);
 
-  // Auto-scroll al momento actual
-  useEffect(() => {
-    if (selectedDay === now.current.getDay()) {
-      const currentHour = now.current.getHours();
-      const offset = Math.max(0, (currentHour - HOURS_START - 1) * HOUR_HEIGHT);
-      setTimeout(() => scrollRef.current?.scrollTo({ y: offset, animated: true }), 400);
-    }
-  }, [selectedDay]);
 
   const dayBlocks = useMemo(() => {
     return blocks
@@ -177,13 +212,13 @@ export default function Home() {
 
   // Scheduled tasks + habits with reminderTime for selected day
   const scheduledTasksForDay = useMemo(() => {
-    const items: (typeof allTasks[number] & { hour: number; isHabit?: boolean })[] = [];
+    const items: ScheduledTaskItem[] = [];
 
     allTasks.forEach((t) => {
-      // Tasks with scheduledTimestamp (one-off calendar placement)
+      // Tareas agendadas en una fecha concreta: solo ese día, no cada semana
       if (t.scheduledTimestamp) {
         const d = new Date(t.scheduledTimestamp);
-        if (d.getDay() === selectedDay) {
+        if (toLocalDateKey(d) === selectedDateKey) {
           items.push({ ...t, hour: d.getHours() + d.getMinutes() / 60 });
         }
         return;
@@ -196,23 +231,17 @@ export default function Home() {
         else if (t.frequency === 'custom' && t.repeatDays) {
           showOnDay = t.repeatDays.includes(selectedDay);
         } else if (t.frequency === 'once') {
-          showOnDay = new Date(t.createdAt).getDay() === selectedDay;
+          showOnDay = toLocalDateKey(new Date(t.createdAt)) === selectedDateKey;
         }
-        if (showOnDay) {
-          items.push({ ...t, hour: timeToDecimal(t.reminderTime), isHabit: true });
+        const hour = timeToDecimal(t.reminderTime);
+        if (showOnDay && Number.isFinite(hour)) {
+          items.push({ ...t, hour, isHabit: true });
         }
       }
     });
 
     return items.sort((a, b) => a.hour - b.hour);
-  }, [allTasks, selectedDay]);
-
-  const hours = useMemo(() => {
-    const arr: number[] = [];
-    const endH = Math.max(HOURS_END, Math.floor(bedHour));
-    for (let h = HOURS_START; h <= endH; h++) arr.push(h);
-    return arr;
-  }, [bedHour]);
+  }, [allTasks, selectedDay, selectedDateKey]);
 
   const getGreeting = () => {
     const h = currentTime.getHours();
@@ -222,23 +251,106 @@ export default function Home() {
   };
 
   const currentHourDecimal = currentTime.getHours() + currentTime.getMinutes() / 60;
-  const isToday = selectedDay === now.current.getDay();
+  const nowMin = currentTime.getHours() * 60 + currentTime.getMinutes();
+  const isToday = selectedDay === todayIndex;
 
-  // Clima simulado según hora
-  const getWeatherIcon = () => {
-    const h = currentTime.getHours();
-    if (h >= 6 && h < 10) return { icon: '🌤️', temp: '18°' };
-    if (h >= 10 && h < 14) return { icon: '☀️', temp: '24°' };
-    if (h >= 14 && h < 18) return { icon: '⛅', temp: '22°' };
-    if (h >= 18 && h < 21) return { icon: '🌇', temp: '19°' };
-    return { icon: '🌙', temp: '15°' };
-  };
-  const weather = getWeatherIcon();
+  // Progreso real de hoy (en lugar de un clima inventado)
+  const todayProgress = useMemo(() => {
+    const todays = useTasksStore.getState().getTasksForDate(new Date());
+    return { done: todays.filter((t) => t.completed).length, total: todays.length };
+    // allTasks y todayKeyStr disparan el recálculo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allTasks, todayKeyStr]);
+
+  // Marcadores de sueño en minutos. Si la hora de dormir es después de
+  // medianoche (≤ despertar), se marca al final del día.
+  const wakeMin = Number.isFinite(wakeHour) ? hoursToMinutes(wakeHour) : NaN;
+  const bedMin = !Number.isFinite(bedHour)
+    ? NaN
+    : Number.isFinite(wakeMin) && hoursToMinutes(bedHour) <= wakeMin
+      ? 24 * 60
+      : hoursToMinutes(bedHour);
+
+  const nowMarker = isToday ? nowMin : NaN;
+
+  // Motor de la línea de tiempo: rango, elementos y columnas para solapes
+  const timeline = useMemo(() => {
+    const base: TimelineItem[] = [];
+    dayBlocks.forEach((block) =>
+      base.push({
+        kind: 'block',
+        key: `b-${block.id}`,
+        block,
+        startMin: hoursToMinutes(block.startHour),
+        endMin: hoursToMinutes(block.startHour + block.duration),
+      })
+    );
+    clasesDelDia.forEach((clase) =>
+      base.push({
+        kind: 'clase',
+        key: `c-${clase.id}`,
+        clase,
+        startMin: hoursToMinutes(clase.hour),
+        endMin: hoursToMinutes(clase.endHour),
+      })
+    );
+    scheduledTasksForDay.forEach((task) =>
+      base.push({
+        kind: 'task',
+        key: `t-${task.id}`,
+        task,
+        startMin: hoursToMinutes(task.hour),
+        endMin: hoursToMinutes(task.hour) + MIN_ITEM_MINUTES,
+      })
+    );
+    const valid = base.filter(
+      (i) => Number.isFinite(i.startMin) && Number.isFinite(i.endMin) && i.endMin > i.startMin
+    );
+
+    // Incluye la hora actual (si es hoy) para que la línea "ahora" se vea también de madrugada
+    const range = computeRange(valid, [wakeMin, bedMin, nowMarker].filter(Number.isFinite));
+
+    // "Preparar <clase>" en la hora libre anterior a cada clase
+    const preps: TimelineItem[] = findPrepSlots(
+      valid.map((i) => ({
+        ...i,
+        isClass: (i.kind === 'block' && i.block.type === 'class') || (i.kind === 'clase' && i.clase.type === 'clase'),
+      })),
+      range.startMin
+    ).map(({ item, startMin, endMin }) => ({
+      kind: 'prep' as const,
+      key: `p-${item.key}`,
+      title: item.kind === 'block' ? item.block.title : item.kind === 'clase' ? item.clase.title : '',
+      color: item.kind === 'block' ? item.block.color : item.kind === 'clase' ? item.clase.color.replace(/80$/, '') : colors.brand.primary,
+      startMin,
+      endMin,
+    }));
+
+    const all = [...valid, ...preps];
+    const busyHours = new Set<number>();
+    all.forEach((i) => {
+      const end = Math.max(i.endMin, i.startMin + MIN_ITEM_MINUTES);
+      for (let h = Math.floor(i.startMin / 60); h * 60 < end; h++) busyHours.add(h);
+    });
+
+    return { range, hours: gridHours(range), placed: layoutTimeline(all, range), busyHours };
+  }, [dayBlocks, clasesDelDia, scheduledTasksForDay, wakeMin, bedMin, nowMarker, colors.brand.primary]);
+
+  // Auto-scroll al momento actual
+  useEffect(() => {
+    if (selectedDay !== todayIndex) return;
+    const d = new Date();
+    const y = minuteToY(d.getHours() * 60 + d.getMinutes(), timeline.range);
+    const t = setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, y - HOUR_HEIGHT), animated: true }), 400);
+    return () => clearTimeout(t);
+    // Solo al cambiar de día visible
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDay, todayIndex]);
 
   const nextBlock = useMemo(() => {
     // Schedule blocks
     const todayBlocks = blocks
-      .filter((b) => b.dayIndex === now.current.getDay())
+      .filter((b) => b.dayIndex === todayIndex)
       .sort((a, b) => a.startHour - b.startHour);
     const nextB = todayBlocks.find((b) => b.startHour > currentHourDecimal);
 
@@ -247,14 +359,14 @@ export default function Home() {
       .filter((t) => {
         if (t.completed) return false;
         if (t.scheduledTimestamp) {
-          return new Date(t.scheduledTimestamp).getDay() === now.current.getDay();
+          return toLocalDateKey(new Date(t.scheduledTimestamp)) === todayKeyStr;
         }
         if (t.reminderTime) {
           if (t.frequency === 'daily') return true;
           if (t.frequency === 'custom' && t.repeatDays)
-            return t.repeatDays.includes(now.current.getDay());
+            return t.repeatDays.includes(todayIndex);
           if (t.frequency === 'once')
-            return new Date(t.createdAt).getDay() === now.current.getDay();
+            return toLocalDateKey(new Date(t.createdAt)) === todayKeyStr;
         }
         return false;
       })
@@ -272,16 +384,18 @@ export default function Home() {
           title: `${cat ? cat.icon : '📝'} ${t.title}`,
           startHour,
           duration: 0.5,
-          dayIndex: now.current.getDay(),
+          dayIndex: todayIndex,
           color: cat ? cat.bg : colors.bg.surface2,
           type: 'other' as const,
           completed: false,
         };
       });
 
-    const all = [...todayBlocks, ...taskBlocks].sort((a, b) => a.startHour - b.startHour);
+    const all = [...todayBlocks, ...taskBlocks]
+      .filter((b) => Number.isFinite(b.startHour))
+      .sort((a, b) => a.startHour - b.startHour);
     return all.find((b) => b.startHour > currentHourDecimal);
-  }, [blocks, allTasks, currentHourDecimal, CATEGORY_CONFIG, colors]);
+  }, [blocks, allTasks, currentHourDecimal, CATEGORY_CONFIG, colors, todayIndex, todayKeyStr]);
 
   // "A Continuación" - tiempo restante
   const upNextData = useMemo(() => {
@@ -294,52 +408,13 @@ export default function Home() {
     return { block: nextBlock, timeStr, minutesLeft };
   }, [nextBlock, currentHourDecimal, isToday]);
 
-  // Sugerencias de estudio: huecos libres de 1-2h antes de una clase
-  const prepSuggestions = useMemo(() => {
-    const suggestions: { hour: number; className: string; classColor: string }[] = [];
-    dayBlocks.forEach((b) => {
-      if (b.type !== 'class') return;
-      // Buscar si la hora anterior está libre
-      const prevHour = Math.floor(b.startHour) - 1;
-      if (prevHour < HOURS_START) return;
-      const occupied = dayBlocks.some(
-        (other) => prevHour >= other.startHour && prevHour < other.startHour + other.duration
-      );
-      if (!occupied) {
-        suggestions.push({ hour: prevHour, className: b.title, classColor: b.color });
-      }
-    });
-    return suggestions;
-  }, [dayBlocks]);
-
-  const getBlockAtHour = (hour: number): ScheduleBlock | undefined => {
-    return dayBlocks.find(
-      (b) => hour >= b.startHour && hour < b.startHour + b.duration
-    );
-  };
-
-  const isBlockStart = (hour: number): boolean => {
-    return dayBlocks.some((b) => Math.floor(b.startHour) === hour);
-  };
-
-  // CAMBIO 1: Funciones para detectar clases de universidad en el timeline
-  const getClaseAtHour = (hour: number): ClaseTimeline | undefined => {
-    return clasesDelDia.find(
-      (c) => hour >= c.hour && hour < c.endHour
-    );
-  };
-
-  const isClaseStart = (hour: number): boolean => {
-    return clasesDelDia.some((c) => Math.floor(c.hour) === hour);
-  };
-
   // Abrir modal para AGREGAR
   const openAddModal = (hour: number) => {
     setEditingBlock(null);
     setFormError(null);
     setFormTitle('');
     setFormStartHour(hour);
-    setFormEndHour(hour + 1);
+    setFormEndHour(Math.min(24, hour + 1));
     setFormType('class');
     setFormColor(SCHEDULE_COLORS[blocks.length % SCHEDULE_COLORS.length]);
     setShowStartPicker(false);
@@ -408,19 +483,14 @@ export default function Home() {
     );
   };
 
-  const formatHour = (h: number) => {
-    const hh = Math.floor(h);
-    const mm = h % 1 === 0.5 ? '30' : '00';
-    return `${hh.toString().padStart(2, '0')}:${mm}`;
-  };
+  const formatHour = formatHourDecimal;
 
   const formatCurrentTime = () => {
     return `${currentTime.getHours().toString().padStart(2, '0')}:${currentTime.getMinutes().toString().padStart(2, '0')}`;
   };
 
   // Posición de la línea de tiempo actual
-  const nowLineTop = (currentHourDecimal - HOURS_START) * HOUR_HEIGHT;
-  const showNowLine = isToday && currentHourDecimal >= HOURS_START && currentHourDecimal < HOURS_END + 1;
+  const showNowLine = isToday && nowMin >= timeline.range.startMin && nowMin <= timeline.range.endMin;
 
   // Filtrar opciones de fin según inicio
   const endTimeOptions = TIME_OPTIONS.filter((t) => t.value > formStartHour);
@@ -432,7 +502,8 @@ export default function Home() {
         <View style={styles.headerTopRow}>
           <View style={{ flex: 1, marginRight: 8 }}>
             <Text style={styles.greeting} numberOfLines={1}>
-              {getGreeting()} {weather.icon} {weather.temp}
+              {getGreeting()}
+              {todayProgress.total > 0 ? ` · ✅ ${todayProgress.done}/${todayProgress.total} hoy` : ''}
             </Text>
             <Text style={[styles.headerTitle, { fontSize: isSmallScreen ? 20 : 24 }]} numberOfLines={1}>
               Mi Día
@@ -491,7 +562,7 @@ export default function Home() {
       <View style={styles.daySelector}>
         {DAYS.map((day, idx) => {
           const isSelected = idx === selectedDay;
-          const isDayToday = idx === now.current.getDay();
+          const isDayToday = idx === todayIndex;
           // Contar clases de este día
           const dayNames = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
           const clasesEnDia = subjects.reduce((count, s) => {
@@ -626,13 +697,290 @@ export default function Home() {
           style={styles.timeline}
           showsVerticalScrollIndicator={false}
         >
-          <View style={{ position: 'relative' }}>
-          {/* Wake time marker */}
-          {Math.floor(wakeHour) >= HOURS_START && Math.floor(wakeHour) <= HOURS_END && (
+          <View style={styles.timelineCanvas}>
+          {/* Cuadrícula: una fila por hora. Tocar la mitad superior → :00, la inferior → :30 */}
+          {timeline.hours.map((hour) => {
+            const busy = timeline.busyHours.has(hour);
+            const isNowHour = isToday && hour === Math.floor(nowMin / 60);
+            return (
+              <Pressable
+                key={hour}
+                onPress={(e) => {
+                  const y = e?.nativeEvent?.locationY;
+                  openAddModal(hour + (typeof y === 'number' && y >= HOUR_HEIGHT / 2 ? 0.5 : 0));
+                }}
+                style={[styles.blockFree, isNowHour && styles.blockFreeNow]}
+                accessibilityRole="button"
+                accessibilityLabel={`Agregar bloque a las ${formatHour(hour)}`}
+              >
+                <Text style={[styles.freeHourLabel, isNowHour && styles.freeHourLabelNow]}>
+                  {formatHour(hour)}
+                </Text>
+                <View style={styles.freeLine} />
+                {!busy && <Text style={styles.freeText}>+ Agregar</Text>}
+              </Pressable>
+            );
+          })}
+
+          {/* Elementos posicionados por minuto; los solapados se reparten en columnas */}
+          <View pointerEvents="box-none" style={[styles.timelineItemsLayer, { height: rangeHeight(timeline.range) }]}>
+            {timeline.placed.map((p) => {
+              const it = p.item;
+              const narrow = p.columns > 1;
+              const veryNarrow = p.columns >= 3;
+              const slot = {
+                position: 'absolute' as const,
+                top: p.top + 1,
+                height: Math.max(p.height - 2, 28),
+                left: `${(p.column / p.columns) * 100}%` as `${number}%`,
+                width: `${100 / p.columns}%` as `${number}%`,
+                paddingRight: p.column < p.columns - 1 ? 4 : 0,
+              };
+              const compact = slot.height < 58;
+              const titleLines = narrow && !compact ? 2 : 1;
+
+              if (it.kind === 'block') {
+                const block = it.block;
+                const range = `${formatHour(block.startHour)} → ${formatHour(block.startHour + block.duration)}`;
+                const isPast = isToday && it.endMin <= nowMin;
+                const notes = block.notes ?? [];
+                const doneNotes = notes.filter((n) => n.done).length;
+                return (
+                  <TouchableOpacity
+                    key={it.key}
+                    style={slot}
+                    onPress={() => openEditModal(block)}
+                    onLongPress={() => handleRemoveBlock(block)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${block.title}, ${range}${block.completed ? ', cumplido' : ''}. Toca para editar, mantén para eliminar`}
+                  >
+                    <View
+                      style={[
+                        styles.blockOccupied,
+                        {
+                          flex: 1,
+                          paddingVertical: compact ? 4 : 8,
+                          paddingHorizontal: narrow ? 8 : 12,
+                          // Oscuro: superficie oscura + acento del color; claro: pastel con texto oscuro
+                          backgroundColor: block.completed ? colors.success.soft : isDark ? colors.bg.surface2 : block.color,
+                          borderLeftColor: isDark || block.completed ? block.color : 'rgba(15,23,42,0.18)',
+                        },
+                      ]}
+                    >
+                      <View style={styles.blockRow}>
+                        {!narrow && (
+                          <Text style={styles.blockIcon}>
+                            {block.type === 'class' ? '📚' : block.type === 'work' ? '💼' : '📌'}
+                          </Text>
+                        )}
+                        <View style={{ flex: 1, marginLeft: narrow ? 0 : 6 }}>
+                          <Text
+                            style={[styles.blockTitle, (compact || narrow) && styles.blockTitleCompact, block.completed && styles.blockTitleCompleted]}
+                            numberOfLines={titleLines}
+                          >
+                            {compact ? `${formatHour(block.startHour)} · ${block.title}` : block.title}
+                          </Text>
+                          {!compact && (
+                            <Text style={styles.blockTimeRange} numberOfLines={1}>
+                              {range}
+                            </Text>
+                          )}
+                        </View>
+                        {!veryNarrow && (
+                        <TouchableOpacity
+                          onPress={() => setNotesBlock(block)}
+                          hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                          style={styles.noteIconBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Notas de ${block.title}${notes.length ? `: ${doneNotes} de ${notes.length} hechas` : ''}`}
+                        >
+                          <Text style={styles.noteIconText}>📌{notes.length > 0 ? ` ${doneNotes}/${notes.length}` : ''}</Text>
+                        </TouchableOpacity>
+                        )}
+                        <TouchableOpacity
+                          onPress={() => toggleCompleted(block.id)}
+                          style={styles.checkButton}
+                          hitSlop={{ top: 10, bottom: 10, left: 6, right: 10 }}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: block.completed }}
+                          accessibilityLabel={`Marcar ${block.title} como cumplido`}
+                        >
+                          <Text style={styles.checkIcon}>{block.completed ? '✅' : '⬜'}</Text>
+                        </TouchableOpacity>
+                      </View>
+
+                      {slot.height >= 120 && !narrow && notes.length > 0 && (
+                        <View style={styles.notesPreview}>
+                          <View style={{ flex: 1 }}>
+                            {notes.slice(0, 2).map((n) => (
+                              <View key={n.id} style={styles.notePreviewRow}>
+                                <Text style={styles.notePreviewText}>{n.done ? '☑' : '☐'}</Text>
+                                <Text style={[styles.notePreviewText, n.done && styles.notePreviewDone]} numberOfLines={1}>
+                                  {n.text}
+                                </Text>
+                              </View>
+                            ))}
+                            {notes.length > 2 && <Text style={styles.notePreviewMore}>+{notes.length - 2} más</Text>}
+                          </View>
+                        </View>
+                      )}
+
+                      {slot.height >= 88 && (block.completed || isPast) && (
+                        <View style={styles.blockFooter}>
+                          {block.completed ? (
+                            <Text style={styles.completedBadge}>✔ Cumplido</Text>
+                          ) : (
+                            <Text style={styles.missedBadge}>⚠ Sin completar</Text>
+                          )}
+                        </View>
+                      )}
+                    </View>
+                  </TouchableOpacity>
+                );
+              }
+
+              if (it.kind === 'clase') {
+                const clase = it.clase;
+                const accent = clase.color.replace(/80$/, '');
+                const isPast = isToday && it.endMin <= nowMin;
+                const isEstudio = clase.type === 'estudio' || clase.type === 'repaso';
+                const icon = clase.type === 'clase' ? '🎓' : clase.type === 'repaso' ? '🔄' : '📖';
+                const label = clase.type === 'clase' ? 'Clase' : clase.type === 'repaso' ? 'Repaso' : 'Estudio';
+                return (
+                  <TouchableOpacity
+                    key={it.key}
+                    style={slot}
+                    onPress={() => navigation.navigate('UniversitySchedule')}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${label}: ${clase.title}, ${clase.startTime} a ${clase.endTime}. Abrir horario`}
+                  >
+                    <View style={[styles.claseUniversidadBlock, { flex: 1, opacity: isPast ? 0.6 : clase.isCompleted ? 0.5 : 1 }]}>
+                      <View
+                        style={[
+                          styles.claseTint,
+                          {
+                            backgroundColor: accent + (isEstudio ? '22' : '18'),
+                            borderLeftColor: accent,
+                            borderStyle: isEstudio ? 'dashed' : 'solid',
+                            paddingVertical: compact ? 4 : 8,
+                            paddingHorizontal: narrow ? 8 : 12,
+                          },
+                        ]}
+                      >
+                        <View style={styles.blockRow}>
+                          {!narrow && <Text style={styles.blockIcon}>{icon}</Text>}
+                          <View style={{ flex: 1, marginLeft: narrow ? 0 : 6 }}>
+                            <Text style={[styles.claseTitle, (compact || narrow) && styles.blockTitleCompact]} numberOfLines={titleLines}>
+                              {compact ? `${clase.startTime} · ${clase.title}` : clase.title}
+                              {clase.isAISuggested ? ' ✨' : ''}
+                              {clase.isCompleted ? ' ✓' : ''}
+                            </Text>
+                            {!compact && (
+                              <Text style={styles.claseSubtitle} numberOfLines={1}>
+                                {label} · {clase.code} · {clase.startTime} → {clase.endTime}
+                              </Text>
+                            )}
+                          </View>
+                        </View>
+                        {slot.height >= 100 && !narrow && !isEstudio && clase.professor && (
+                          <Text style={styles.claseProfessor} numberOfLines={1}>
+                            👤 {clase.professor}
+                          </Text>
+                        )}
+                        {slot.height >= 100 && !narrow && !isEstudio && clase.location && (
+                          <Text style={styles.claseLocation} numberOfLines={1}>
+                            📍 {clase.location}
+                          </Text>
+                        )}
+                      </View>
+                    </View>
+                  </TouchableOpacity>
+                );
+              }
+
+              if (it.kind === 'task') {
+                const task = it.task;
+                const isHabit = !!task.isHabit;
+                const cat = task.category ? CATEGORY_CONFIG[task.category] : null;
+                const pri = TASK_PRIORITY[task.priority];
+                const borderColor = isHabit && cat ? cat.color : pri.color;
+                const isDone = task.completed;
+                const subtitle = isHabit ? `Hábito · ${cat ? cat.label : ''}` : `Tarea · ${pri.label}`;
+                return (
+                  <View key={it.key} style={slot}>
+                    <View
+                      style={[
+                        styles.scheduledTaskCard,
+                        { flex: 1, paddingVertical: compact ? 2 : 8, paddingHorizontal: narrow ? 8 : 12 },
+                        { borderLeftColor: isDone ? colors.success.DEFAULT : borderColor },
+                        isDone && { backgroundColor: colors.success.soft },
+                      ]}
+                    >
+                      {!narrow && <Text style={{ fontSize: 14 }}>{isHabit && cat ? cat.icon : '📝'}</Text>}
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          style={[styles.scheduledTaskTitle, isDone && styles.scheduledTaskTitleDone]}
+                          numberOfLines={titleLines}
+                        >
+                          {compact ? `${formatHour(task.hour)} · ${task.title}` : task.title}
+                        </Text>
+                        {!compact && (
+                          <Text style={styles.scheduledTaskSub} numberOfLines={1}>
+                            {isDone ? '✔ Completado' : `${subtitle} · ⏰ ${formatHour(task.hour)}`}
+                          </Text>
+                        )}
+                      </View>
+                      <TouchableOpacity
+                        onPress={() => toggleTask(task.id)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        style={styles.checkButton}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: isDone }}
+                        accessibilityLabel={`Marcar ${task.title} como hecho`}
+                      >
+                        <Text style={styles.checkIcon}>{isDone ? '✅' : '⬜'}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                );
+              }
+
+              // Sugerencia: preparar la clase en la hora libre anterior
+              return (
+                <TouchableOpacity
+                  key={it.key}
+                  style={slot}
+                  onPress={() => openAddModal(it.startMin / 60)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Sugerencia: preparar ${it.title} a las ${formatHour(it.startMin / 60)}. Toca para agendarlo`}
+                >
+                  <View style={[styles.prepCard, { flex: 1, borderColor: it.color }]}>
+                    <Text style={styles.prepIcon}>📖</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.prepTitle} numberOfLines={1}>
+                        Preparar {it.title}
+                      </Text>
+                      <Text style={styles.prepSubtitle} numberOfLines={1}>
+                        Repaso rápido antes de clase
+                      </Text>
+                    </View>
+                    <Text style={styles.prepAdd}>+</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Marcadores con la misma escala (px por minuto) */}
+          {Number.isFinite(wakeMin) && (
             <View
-              style={[styles.circadianLine, { top: (Math.floor(wakeHour) - HOURS_START) * HOUR_HEIGHT }]}
+              style={[styles.circadianLine, { top: minuteToY(wakeMin, timeline.range) - MARKER_HALF }]}
               pointerEvents="none"
             >
+              <View style={styles.circadianPillBacking}>
               <View style={[styles.circadianPill, { backgroundColor: colors.warning.soft, borderColor: colors.warning.DEFAULT }]}>
                 <Text style={{ fontSize: 12 }}>☀️</Text>
                 <Text style={styles.circadianPillTextWake}>
@@ -640,16 +988,17 @@ export default function Home() {
                   {todayLog?.wakeTime ? ` · ✅ ${todayLog.wakeTime.replace(/^0/, '')}` : ''}
                 </Text>
               </View>
+              </View>
               <View style={[styles.circadianBar, { backgroundColor: colors.warning.DEFAULT }]} />
             </View>
           )}
 
-          {/* Bed time marker */}
-          {Math.floor(bedHour) >= HOURS_START && (
+          {Number.isFinite(bedMin) && (
             <View
-              style={[styles.circadianLine, { top: (Math.floor(bedHour) - HOURS_START) * HOUR_HEIGHT }]}
+              style={[styles.circadianLine, { top: minuteToY(bedMin, timeline.range) - MARKER_HALF }]}
               pointerEvents="none"
             >
+              <View style={styles.circadianPillBacking}>
               <View style={[styles.circadianPill, { backgroundColor: colors.brand.primarySoft, borderColor: colors.brand.primary }]}>
                 <Text style={{ fontSize: 12 }}>🌙</Text>
                 <Text style={styles.circadianPillTextBed}>
@@ -657,320 +1006,22 @@ export default function Home() {
                   {todayLog?.bedTime ? ` · ✅ ${todayLog.bedTime.replace(/^0/, '')}` : ''}
                 </Text>
               </View>
+              </View>
               <View style={[styles.circadianBar, { backgroundColor: colors.brand.primary }]} />
             </View>
           )}
 
           {/* Línea roja del ahora */}
           {showNowLine && (
-            <View style={[styles.nowLine, { top: nowLineTop }]} pointerEvents="none">
+            <View
+              style={[styles.nowLine, { top: minuteToY(nowMin, timeline.range) - MARKER_HALF }]}
+              pointerEvents="none"
+            >
               <View style={styles.nowDot} />
               <View style={styles.nowLineBar} />
               <Text style={styles.nowTimeLabel}>{formatCurrentTime()}</Text>
             </View>
           )}
-
-          {hours.map((hour) => {
-            const block = getBlockAtHour(hour);
-            const startsHere = isBlockStart(hour);
-            
-            // CAMBIO 1: Detectar clases de universidad
-            const clase = getClaseAtHour(hour);
-            const claseStartsHere = isClaseStart(hour);
-
-            // Si el bloque cubre esta hora pero no empieza aquí, no pintar
-            if (block && !startsHere) return null;
-            
-            // Si la clase cubre esta hora pero no empieza aquí, no pintar
-            if (clase && !claseStartsHere && !block) return null;
-
-            if (block && startsHere) {
-              const blockHeight = block.duration * HOUR_HEIGHT;
-              const isPast = isToday && (block.startHour + block.duration) <= currentHourDecimal;
-              return (
-                <View key={hour} style={{ position: 'relative' }}>
-                  <TouchableOpacity
-                    onPress={() => openEditModal(block)}
-                    onLongPress={() => handleRemoveBlock(block)}
-                    activeOpacity={0.8}
-                    style={[
-                      styles.blockOccupied,
-                      {
-                        height: blockHeight,
-                        backgroundColor: block.completed ? colors.success.soft : block.color,
-                        opacity: block.completed ? 0.8 : 1,
-                      },
-                    ]}
-                  >
-                    <View style={styles.blockRow}>
-                      <Text style={styles.blockHourLabel}>
-                        {formatHour(block.startHour)}
-                      </Text>
-                      <View style={styles.blockContent}>
-                        <Text style={styles.blockIcon}>
-                          {block.type === 'class' ? '📚' : block.type === 'work' ? '💼' : '📌'}
-                        </Text>
-                        <View style={{ flex: 1 }}>
-                          <Text
-                            style={[
-                              styles.blockTitle,
-                              block.completed && styles.blockTitleCompleted,
-                            ]}
-                            numberOfLines={1}
-                          >
-                            {block.title}
-                          </Text>
-                          <Text style={styles.blockTimeRange}>
-                            {formatHour(block.startHour)} → {formatHour(block.startHour + block.duration)}
-                          </Text>
-                        </View>
-                      </View>
-
-                      {/* Botón de completar */}
-                      <TouchableOpacity
-                        onPress={() => toggleCompleted(block.id)}
-                        style={[
-                          styles.checkButton,
-                          block.completed && styles.checkButtonDone,
-                        ]}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      >
-                        <Text style={styles.checkIcon}>
-                          {block.completed ? '✅' : '⬜'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                    {/* --- Post-it notes preview --- */}
-                    {block.notes && block.notes.length > 0 && (
-                      <TouchableOpacity
-                        onPress={() => setNotesBlock(block)}
-                        activeOpacity={0.7}
-                        style={styles.notesPreview}
-                      >
-                        <Text style={styles.notesPreviewIcon}>📌</Text>
-                        <View style={{ flex: 1 }}>
-                          {block.notes.slice(0, 3).map((n) => (
-                            <View key={n.id} style={styles.notePreviewRow}>
-                              <Text style={{ fontSize: 12 }}>{n.done ? '☑' : '☐'}</Text>
-                              <Text
-                                style={[
-                                  styles.notePreviewText,
-                                  n.done && styles.notePreviewDone,
-                                ]}
-                                numberOfLines={1}
-                              >
-                                {n.text}
-                              </Text>
-                            </View>
-                          ))}
-                          {block.notes.length > 3 && (
-                            <Text style={styles.notePreviewMore}>+{block.notes.length - 3} más</Text>
-                          )}
-                        </View>
-                        <Text style={styles.notePreviewCount}>
-                          {block.notes.filter((n) => n.done).length}/{block.notes.length}
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-
-                    <View style={styles.blockFooter}>
-                      {block.completed && (
-                        <Text style={styles.completedBadge}>✔ Cumplido</Text>
-                      )}
-                      {isPast && !block.completed && (
-                        <Text style={styles.missedBadge}>⚠ Sin completar</Text>
-                      )}
-
-                      {/* Add note button */}
-                      <TouchableOpacity
-                        onPress={() => setNotesBlock(block)}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        style={styles.addNoteBtn}
-                      >
-                        <Text style={styles.addNoteBtnText}>
-                          📌 {block.notes && block.notes.length > 0 ? 'Notas' : '+ Nota'}
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-                  </TouchableOpacity>
-                </View>
-              );
-            }
-
-            // ═══════════════════════════════════════════════════════════════
-            // CAMBIO 1: Renderizar CLASE o BLOQUE DE ESTUDIO integrado en timeline
-            // ═══════════════════════════════════════════════════════════════
-            if (clase && claseStartsHere) {
-              const claseHeight = (clase.endHour - clase.hour) * HOUR_HEIGHT;
-              const isPast = isToday && clase.endHour <= currentHourDecimal;
-              const isEstudio = clase.type === 'estudio' || clase.type === 'repaso';
-              const icon = clase.type === 'clase' ? '🎓' : clase.type === 'repaso' ? '🔄' : '📖';
-              const label = clase.type === 'clase' ? 'Clase' : clase.type === 'repaso' ? 'Repaso' : 'Estudio';
-              
-              return (
-                <View key={hour} style={{ position: 'relative' }}>
-                  <View
-                    style={[
-                      styles.claseUniversidadBlock,
-                      {
-                        height: Math.max(claseHeight, 60),
-                        backgroundColor: isEstudio ? clase.color + '20' : clase.color + '14',
-                        borderLeftColor: clase.color.replace(/80$/, ''), // Remove opacity suffix
-                        opacity: isPast ? 0.6 : clase.isCompleted ? 0.5 : 1,
-                        borderStyle: isEstudio ? 'dashed' : 'solid',
-                      },
-                    ]}
-                  >
-                    <View style={styles.blockRow}>
-                      <Text style={styles.blockHourLabel}>
-                        {formatHour(clase.hour)}
-                      </Text>
-                      <View style={styles.blockContent}>
-                        <Text style={styles.blockIcon}>{icon}</Text>
-                        <View style={{ flex: 1 }}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <Text
-                              style={[styles.claseTitle, { color: clase.color.replace(/80$/, '') }]}
-                              numberOfLines={1}
-                              ellipsizeMode="tail"
-                            >
-                              {clase.title}
-                            </Text>
-                            {clase.isAISuggested && <Text style={{ fontSize: 12 }}>✨</Text>}
-                            {clase.isCompleted && <Text style={{ fontSize: 12 }}>✓</Text>}
-                          </View>
-                          <Text style={styles.claseSubtitle} numberOfLines={1}>
-                            {label} · {clase.code} · ⏰ {clase.startTime}
-                          </Text>
-                        </View>
-                      </View>
-                    </View>
-
-                    <View style={styles.blockFooter}>
-                      <View style={[styles.claseTypeBadge, { backgroundColor: clase.color.replace(/80$/, '') + '20' }]}>
-                        <Text style={[styles.claseTypeBadgeText, { color: clase.color.replace(/80$/, '') }]}>
-                          {isEstudio ? label : clase.subjectType}
-                        </Text>
-                      </View>
-                      <Text style={styles.claseTimeRange}>
-                        {clase.startTime} → {clase.endTime}
-                      </Text>
-                    </View>
-                    
-                    {clase.professor && !isEstudio && (
-                      <Text style={styles.claseProfessor} numberOfLines={1}>
-                        👤 {clase.professor}
-                      </Text>
-                    )}
-                    
-                    {clase.location && !isEstudio && (
-                      <Text style={styles.claseLocation} numberOfLines={1}>
-                        📍 {clase.location}
-                      </Text>
-                    )}
-                  </View>
-                </View>
-              );
-            }
-
-            // Hora libre - ¿hay sugerencia de prep?
-            const prep = prepSuggestions.find((s) => s.hour === hour);
-            if (prep) {
-              return (
-                <TouchableOpacity
-                  key={hour}
-                  onPress={() => openAddModal(hour)}
-                  style={styles.blockPrep}
-                  activeOpacity={0.7}
-                >
-                  <Text style={styles.prepHourLabel}>{formatHour(hour)}</Text>
-                  <View style={[styles.prepCard, { borderColor: prep.classColor }]}>
-                    <Text style={styles.prepIcon}>📖</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.prepTitle} numberOfLines={1} ellipsizeMode="tail">
-                        Preparar {prep.className}
-                      </Text>
-                      <Text style={styles.prepSubtitle}>⚡ Repaso rápido antes de clase</Text>
-                    </View>
-                    <Text style={styles.prepAdd}>+</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            }
-
-            // Scheduled task or habit at this hour
-            const scheduledTask = scheduledTasksForDay.find((t) => Math.floor(t.hour) === hour);
-            if (scheduledTask) {
-              const isHabit = (scheduledTask as any).isHabit;
-              const cat = scheduledTask.category ? CATEGORY_CONFIG[scheduledTask.category] : null;
-              const taskPriConfig = TASK_PRIORITY[scheduledTask.priority];
-              const borderColor = isHabit && cat ? cat.color : taskPriConfig.color;
-              const icon = isHabit && cat ? cat.icon : '📝';
-              const subtitle = isHabit
-                ? `Hábito · ${cat ? cat.label : ''} · ⏰ ${scheduledTask.reminderTime}`
-                : `Tarea · ${taskPriConfig.label}`;
-              const badgeBg = isHabit && cat ? cat.bg : taskPriConfig.bg;
-              const badgeColor = isHabit && cat ? cat.color : taskPriConfig.color;
-              const badgeIcon = isHabit ? '🌱' : taskPriConfig.icon;
-              const isDone = scheduledTask.completed;
-              return (
-                <View key={hour} style={styles.scheduledTaskBlock}>
-                  <Text style={styles.freeHourLabel}>{formatHour(hour)}</Text>
-                  <View style={[
-                    styles.scheduledTaskCard,
-                    { borderLeftColor: isDone ? colors.success.DEFAULT : borderColor },
-                    isDone && { backgroundColor: colors.success.soft, opacity: 0.85 },
-                  ]}>
-                    <Text style={{ fontSize: 16 }}>{icon}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[
-                        styles.scheduledTaskTitle,
-                        isDone && { textDecorationLine: 'line-through', color: colors.text.tertiary },
-                      ]} numberOfLines={1} ellipsizeMode="tail">
-                        {scheduledTask.title}
-                      </Text>
-                      <Text style={styles.scheduledTaskSub} numberOfLines={1}>
-                        {isDone ? '✔ Completado' : subtitle}
-                      </Text>
-                    </View>
-                    <TouchableOpacity
-                      onPress={() => toggleTask(scheduledTask.id)}
-                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                      style={[
-                        styles.checkButton,
-                        isDone && styles.checkButtonDone,
-                      ]}
-                    >
-                      <Text style={styles.checkIcon}>
-                        {isDone ? '✅' : '⬜'}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              );
-            }
-
-            return (
-              <TouchableOpacity
-                key={hour}
-                onPress={() => openAddModal(hour)}
-                style={[
-                  styles.blockFree,
-                  isToday && hour === Math.floor(currentHourDecimal) && styles.blockFreeNow,
-                ]}
-                activeOpacity={0.6}
-              >
-                <Text style={[
-                  styles.freeHourLabel,
-                  isToday && hour === Math.floor(currentHourDecimal) && styles.freeHourLabelNow,
-                ]}>
-                  {formatHour(hour)}
-                </Text>
-                <View style={styles.freeLine} />
-                <Text style={styles.freeText}>+ Agregar</Text>
-              </TouchableOpacity>
-            );
-          })}
           <View style={{ height: 80 }} />
         </View>
       </ScrollView>
@@ -1080,7 +1131,7 @@ export default function Home() {
             </TouchableOpacity>
             {showStartPicker && (
               <ScrollView style={styles.timePickerList} nestedScrollEnabled>
-                {TIME_OPTIONS.map((opt) => (
+                {START_TIME_OPTIONS.map((opt) => (
                   <TouchableOpacity
                     key={`start-${opt.value}`}
                     style={[
@@ -1469,6 +1520,7 @@ const makeStyles = (colors: ColorPalette) =>
     position: 'absolute',
     left: 0,
     right: 0,
+    height: MARKER_HALF * 2,
     flexDirection: 'row',
     alignItems: 'center',
     zIndex: 10,
@@ -1479,9 +1531,16 @@ const makeStyles = (colors: ColorPalette) =>
     position: 'absolute',
     left: 0,
     right: 0,
+    height: MARKER_HALF * 2,
     flexDirection: 'row',
     alignItems: 'center',
     zIndex: 8,
+  },
+  // Fondo opaco para que la etiqueta de la hora no se transparente bajo la píldora
+  circadianPillBacking: {
+    backgroundColor: colors.bg.base,
+    borderRadius: 12,
+    marginLeft: 2,
   },
   circadianPill: {
     flexDirection: 'row',
@@ -1491,7 +1550,6 @@ const makeStyles = (colors: ColorPalette) =>
     borderRadius: 12,
     borderWidth: 1,
     gap: 4,
-    marginLeft: 2,
   },
   circadianPillTextWake: {
     fontSize: 12,
@@ -1533,13 +1591,12 @@ const makeStyles = (colors: ColorPalette) =>
   },
   // Block ocupado
   blockOccupied: {
-    borderRadius: 12,
+    borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 2,
-    justifyContent: 'space-between',
+    paddingVertical: 8,
+    justifyContent: 'flex-start',
     borderLeftWidth: 4,
-    borderLeftColor: 'rgba(0,0,0,0.15)',
+    overflow: 'hidden',
   },
   blockRow: {
     flexDirection: 'row',
@@ -1565,6 +1622,9 @@ const makeStyles = (colors: ColorPalette) =>
     fontSize: 15,
     fontWeight: '700',
     color: colors.text.primary,
+  },
+  blockTitleCompact: {
+    fontSize: 13,
   },
   blockTitleCompleted: {
     textDecorationLine: 'line-through',
@@ -1614,8 +1674,17 @@ const makeStyles = (colors: ColorPalette) =>
     flex: 1,
   },
   checkButton: {
-    marginLeft: 8,
-    padding: 4,
+    marginLeft: 4,
+    padding: 2,
+  },
+  noteIconBtn: {
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  noteIconText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.text.secondary,
   },
   checkButtonDone: {
     opacity: 1,
@@ -1623,12 +1692,23 @@ const makeStyles = (colors: ColorPalette) =>
   checkIcon: {
     fontSize: 20,
   },
-  // Block libre
+  // Lienzo de la línea de tiempo: las filas marcan la hora en su borde superior
+  timelineCanvas: {
+    position: 'relative',
+    marginTop: 12,
+  },
+  timelineItemsLayer: {
+    position: 'absolute',
+    top: 0,
+    left: TIME_GUTTER,
+    right: 4,
+  },
+  // Fila de hora (libre si no hay elementos encima)
   blockFree: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     height: HOUR_HEIGHT,
-    paddingHorizontal: 4,
+    paddingRight: 4,
   },
   blockFreeNow: {
     backgroundColor: colors.warning.soft,
@@ -1636,9 +1716,11 @@ const makeStyles = (colors: ColorPalette) =>
   },
   freeHourLabel: {
     fontSize: 12,
+    lineHeight: 16,
     fontWeight: '600',
     color: colors.text.tertiary,
-    width: 44,
+    width: TIME_GUTTER,
+    marginTop: -8, // centrada sobre la línea de la hora
   },
   freeHourLabelNow: {
     color: colors.warning.text,
@@ -1648,12 +1730,13 @@ const makeStyles = (colors: ColorPalette) =>
     flex: 1,
     height: 1,
     backgroundColor: colors.bg.surface3,
-    marginHorizontal: 8,
+    marginRight: 8,
   },
   freeText: {
     fontSize: 12,
-    color: colors.header.onBrandBg,
+    color: colors.text.secondary,
     fontWeight: '500',
+    alignSelf: 'center',
   },
   // Modal
   modalOverlay: {
@@ -1809,7 +1892,7 @@ const makeStyles = (colors: ColorPalette) =>
     borderWidth: 1.5,
     borderStyle: 'dashed',
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 6,
     gap: 8,
   },
   prepIcon: {
@@ -1828,7 +1911,7 @@ const makeStyles = (colors: ColorPalette) =>
   prepAdd: {
     fontSize: 20,
     fontWeight: '700',
-    color: colors.header.onBrandBg,
+    color: colors.brand.primary,
   },
   // Up Next widget
   upNextWidget: {
@@ -1947,19 +2030,23 @@ const makeStyles = (colors: ColorPalette) =>
     borderRadius: 12,
     borderLeftWidth: 4,
     paddingHorizontal: 12,
-    paddingVertical: 12,
-    gap: 10,
+    paddingVertical: 8,
+    gap: 8,
     elevation: 2,
     shadowColor: colors.shadow,
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.08,
     shadowRadius: 3,
-    minHeight: 56, // CAMBIO 3: minHeight para evitar compresión
+    overflow: 'hidden',
   },
   scheduledTaskTitle: {
     fontSize: 14,
     fontWeight: '700',
     color: colors.text.primary,
+  },
+  scheduledTaskTitleDone: {
+    textDecorationLine: 'line-through',
+    color: colors.text.secondary,
   },
   scheduledTaskSub: {
     fontSize: 12,
@@ -1976,7 +2063,7 @@ const makeStyles = (colors: ColorPalette) =>
   notesPreview: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    backgroundColor: 'rgba(255,255,255,0.65)',
+    backgroundColor: colors.bg.surface1,
     borderRadius: 8,
     padding: 6,
     marginTop: 6,
@@ -2141,18 +2228,21 @@ const makeStyles = (colors: ColorPalette) =>
   // ═══════════════════════════════════════════════════════════════
   // CAMBIO 1: Estilos para CLASE DE UNIVERSIDAD en timeline
   // ═══════════════════════════════════════════════════════════════
+  // Clase: base opaca + tinte del color de la materia (texto siempre legible)
   claseUniversidadBlock: {
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 2,
-    justifyContent: 'space-between',
+    borderRadius: 10,
+    backgroundColor: colors.bg.surface1,
+    overflow: 'hidden',
+  },
+  claseTint: {
+    flex: 1,
     borderLeftWidth: 4,
-    minHeight: 60,
+    borderRadius: 10,
   },
   claseTitle: {
     fontSize: 15,
     fontWeight: '700',
+    color: colors.text.primary,
   },
   claseSubtitle: {
     fontSize: 12,
@@ -2177,13 +2267,13 @@ const makeStyles = (colors: ColorPalette) =>
     fontSize: 12,
     color: colors.text.secondary,
     marginTop: 4,
-    paddingLeft: 50,
+    paddingLeft: 26,
   },
   claseLocation: {
     fontSize: 12,
     color: colors.text.secondary,
     marginTop: 2,
-    paddingLeft: 50,
+    paddingLeft: 26,
   },
 
   // ═══════════════════════════════════════════════════════════════
