@@ -1,7 +1,9 @@
 /**
  * Tipos para el módulo de Universidad / Calendario Académico
- * Life Coach AI - Semestre 2026-1
+ * Las fechas del semestre las configura el usuario: ver features/agenda/academicCalendar.ts
  */
+
+import { newId } from '@/shared/utils/id';
 
 // ============================================
 // TIPOS BASE
@@ -115,6 +117,8 @@ export interface SubjectWeeklySummary {
 export interface WeeklyStudySummary {
   weekStart: string;        // ISO date del lunes
   weekEnd: string;          // ISO date del sábado
+  /** false si la semana cae fuera del semestre configurado (vacaciones) */
+  inSemester: boolean;
   isEvaluationWeek: boolean;
   isPreEvaluationWeek: boolean;
   cutPeriod: CutPeriod;
@@ -126,67 +130,6 @@ export interface WeeklyStudySummary {
   deficitHours: number;
   surplusHours: number;
 }
-
-// ============================================
-// CALENDARIO 2026-1 CONSTANTS
-// ============================================
-
-export const ACADEMIC_CALENDAR_2026_1 = {
-  semesterStart: '2026-03-02',
-  semesterEnd: '2026-06-27',
-  totalWeeks: 16,
-  
-  // PRIMER CORTE
-  corte1: {
-    start: '2026-03-02',
-    end: '2026-04-18',
-    weeks: 7, // 6 semanas + 1 Semana Santa
-    evaluationWeek: {
-      start: '2026-04-13',
-      end: '2026-04-18',
-    },
-    gradeRegistration: {
-      start: '2026-04-20',
-      end: '2026-04-25',
-    },
-  },
-  
-  // SEGUNDO CORTE
-  corte2: {
-    start: '2026-04-20',
-    end: '2026-05-23',
-    weeks: 5,
-    evaluationWeek: {
-      start: '2026-05-19',
-      end: '2026-05-23',
-    },
-    gradeRegistration: {
-      start: '2026-05-25',
-      end: '2026-05-30',
-    },
-  },
-  
-  // CANCELACIONES
-  cancellation: {
-    start: '2026-06-01',
-    end: '2026-06-06',
-  },
-  
-  // TERCER CORTE
-  corte3: {
-    start: '2026-05-25',
-    end: '2026-06-27',
-    weeks: 5,
-    evaluationWeek: {
-      start: '2026-06-22',
-      end: '2026-06-27',
-    },
-    gradeRegistration: {
-      start: '2026-06-22',
-      end: '2026-06-27',
-    },
-  },
-} as const;
 
 // ============================================
 // COLORES POR TIPO DE MATERIA
@@ -305,7 +248,7 @@ export function adjustHoursForEvaluationWeek(
  * Genera un ID único
  */
 export function generateId(): string {
-  return `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
+  return newId();
 }
 
 /**

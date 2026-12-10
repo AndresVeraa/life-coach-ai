@@ -15,10 +15,12 @@ import {
   Alert,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useUniversityStore, useCurrentWeekSummary } from '../university.store';
+import { useUniversityStore } from '../university.store';
 import { StudyBlock, DayOfWeek, DAYS_OF_WEEK } from '@/types/university.types';
 import { makeUniversidadTheme, type UniversidadTheme } from '../constants/theme';
 import { useTheme } from '@/theme/ThemeContext';
+import { addDaysToKey, mondayOfKey, parseDateKey, toLocalDateKey, todayKey } from '@/shared/utils/date';
+import { CUT_LABELS, buildDefaultAcademicCalendar, getSemesterPhase } from '../academicCalendar';
 
 const HOURS = Array.from({ length: 16 }, (_, i) => i + 7); // 7:00 - 22:00
 const HOUR_HEIGHT = 60;
@@ -47,9 +49,10 @@ export const WeeklyView = () => {
   const markBlockCompleted = useUniversityStore(state => state.markBlockCompleted);
   const deleteStudyBlock = useUniversityStore(state => state.deleteStudyBlock);
   const getBlocksForWeek = useUniversityStore(state => state.getBlocksForWeek);
+  const getCutPeriodForDate = useUniversityStore(state => state.getCutPeriodForDate);
+  const academicCalendar = useUniversityStore(state => state.academicCalendar);
   
   const weekBlocks = getBlocksForWeek(currentWeekStart);
-  const weeklySummary = useCurrentWeekSummary();
 
   // Scroll inicial a las 8am
   useEffect(() => {
@@ -60,9 +63,7 @@ export const WeeklyView = () => {
 
   // Navegar semanas
   const navigateWeek = (direction: 'prev' | 'next') => {
-    const current = new Date(currentWeekStart);
-    current.setDate(current.getDate() + (direction === 'next' ? 7 : -7));
-    setCurrentWeekStart(current.toISOString().split('T')[0]);
+    setCurrentWeekStart(addDaysToKey(currentWeekStart, direction === 'next' ? 7 : -7));
   };
 
   // Generar plan IA
@@ -199,7 +200,15 @@ export const WeeklyView = () => {
 
   // Obtener fecha para mostrar
   const weekDates = getWeekDates(currentWeekStart);
-  const today = new Date().toISOString().split('T')[0];
+  const today = todayKey();
+  // Etiqueta de la semana mostrada (no la actual): corte o "fuera del semestre"
+  const calendar = academicCalendar ?? buildDefaultAcademicCalendar(today);
+  const weekEnd = addDaysToKey(currentWeekStart, 5);
+  const weekInSemester =
+    getSemesterPhase(calendar, weekEnd) !== 'antes' && getSemesterPhase(calendar, currentWeekStart) !== 'despues';
+  const weekLabel = weekInSemester
+    ? CUT_LABELS[getCutPeriodForDate(currentWeekStart)]
+    : `Fuera del semestre ${calendar.name}`;
 
   return (
     <View style={styles.container}>
@@ -212,7 +221,7 @@ export const WeeklyView = () => {
         <View style={styles.navCenter}>
           <Text style={styles.navTitle}>{formatWeekRange(currentWeekStart)}</Text>
           <Text style={styles.navSubtitle}>
-            {weeklySummary.cutPeriod === 'corte1' ? 'Primer' : weeklySummary.cutPeriod === 'corte2' ? 'Segundo' : 'Tercer'} Corte
+            {weekLabel}
           </Text>
         </View>
 
@@ -247,7 +256,7 @@ export const WeeklyView = () => {
           {DAYS_OF_WEEK.slice(0, 6).map((day, index) => {
             const date = weekDates[index];
             const isToday = date === today;
-            const dayNum = new Date(date).getDate();
+            const dayNum = parseDateKey(date).getDate();
             
             return (
               <View key={day} style={[styles.dayHeaderItem, { width: DAY_WIDTH }]}>
@@ -652,28 +661,16 @@ const makeStyles = (T: UniversidadTheme) =>
 // ============================================
 
 function getWeekStart(date: Date): string {
-  const d = new Date(date);
-  const day = d.getDay();
-  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
-  d.setDate(diff);
-  return d.toISOString().split('T')[0];
+  return mondayOfKey(toLocalDateKey(date));
 }
 
 function getWeekDates(weekStart: string): string[] {
-  const dates: string[] = [];
-  const start = new Date(weekStart);
-  for (let i = 0; i < 6; i++) {
-    const date = new Date(start);
-    date.setDate(start.getDate() + i);
-    dates.push(date.toISOString().split('T')[0]);
-  }
-  return dates;
+  return Array.from({ length: 6 }, (_, i) => addDaysToKey(weekStart, i));
 }
 
 function formatWeekRange(weekStart: string): string {
-  const start = new Date(weekStart);
-  const end = new Date(weekStart);
-  end.setDate(end.getDate() + 5);
+  const start = parseDateKey(weekStart);
+  const end = parseDateKey(addDaysToKey(weekStart, 5));
   
   const months = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
   

@@ -124,7 +124,7 @@ export default function Home() {
   const clasesDelDia = useClasesParaTimeline(selectedDay);
   const subjects = useUniversityStore(state => state.subjects);
   const isUniversityInitialized = useUniversityStore(state => state.isInitialized);
-  const initializeAcademicCalendar2026 = useUniversityStore(state => state.initializeAcademicCalendar2026);
+  const ensureAcademicCalendar = useUniversityStore(state => state.ensureAcademicCalendar);
   // Separar clases de bloques de estudio
   const clasesClases = clasesDelDia.filter(c => c.type === 'clase');
   const bloquesEstudio = clasesDelDia.filter(c => c.type === 'estudio' || c.type === 'repaso');
@@ -137,9 +137,9 @@ export default function Home() {
   // Inicializar calendario académico si es necesario
   useEffect(() => {
     if (!isUniversityInitialized) {
-      initializeAcademicCalendar2026();
+      ensureAcademicCalendar();
     }
-  }, [isUniversityInitialized, initializeAcademicCalendar2026]);
+  }, [isUniversityInitialized, ensureAcademicCalendar]);
 
   // Circadian data for timeline markers
   const wakeHour = useMemo(() => timeToDecimal(targetWakeTime), [targetWakeTime]);

@@ -12,7 +12,9 @@ import {
   StyleSheet,
 } from 'react-native';
 import { useUniversityStore } from '../university.store';
-import { AcademicEvent, ACADEMIC_CALENDAR_2026_1 } from '@/types/university.types';
+import { AcademicEvent } from '@/types/university.types';
+import { buildDefaultAcademicCalendar } from '../academicCalendar';
+import { parseDateKey, todayKey } from '@/shared/utils/date';
 import { makeUniversidadTheme, type UniversidadTheme } from '../constants/theme';
 import { useTheme } from '@/theme/ThemeContext';
 
@@ -27,13 +29,19 @@ export const CalendarView = () => {
   const { colors } = useTheme();
   const T = useMemo(() => makeUniversidadTheme(colors), [colors]);
   const styles = useMemo(() => makeStyles(T), [T]);
-  const [currentMonth, setCurrentMonth] = useState(3); // Marzo (inicio semestre)
-  const [currentYear, setCurrentYear] = useState(2026);
+  // Abre siempre en el mes actual
+  const [currentMonth, setCurrentMonth] = useState(() => new Date().getMonth() + 1);
+  const [currentYear, setCurrentYear] = useState(() => new Date().getFullYear());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
   const academicEvents = useUniversityStore(state => state.academicEvents);
   const subjects = useUniversityStore(state => state.subjects);
   const studyBlocks = useUniversityStore(state => state.studyBlocks);
+  const academicCalendar = useUniversityStore(state => state.academicCalendar);
+  const calendar = useMemo(
+    () => academicCalendar ?? buildDefaultAcademicCalendar(todayKey()),
+    [academicCalendar]
+  );
 
   // Navegar meses
   const navigateMonth = (direction: 'prev' | 'next') => {
@@ -87,8 +95,7 @@ export const CalendarView = () => {
   // Verificar si hay clases para una fecha
   const hasClasses = (day: number): boolean => {
     const dateStr = formatDateStr(currentYear, currentMonth, day);
-    const date = new Date(dateStr);
-    const dayOfWeek = date.getDay();
+    const dayOfWeek = parseDateKey(dateStr).getDay();
     
     if (dayOfWeek === 0) return false;
     
@@ -106,7 +113,6 @@ export const CalendarView = () => {
   // Verificar si está en período académico
   const isInAcademicPeriod = (day: number): boolean => {
     const dateStr = formatDateStr(currentYear, currentMonth, day);
-    const calendar = ACADEMIC_CALENDAR_2026_1;
     return dateStr >= calendar.semesterStart && dateStr <= calendar.semesterEnd;
   };
 
@@ -117,7 +123,7 @@ export const CalendarView = () => {
     }
 
     const dateStr = formatDateStr(currentYear, currentMonth, day);
-    const today = new Date().toISOString().split('T')[0];
+    const today = todayKey();
     const isToday = dateStr === today;
     const isSelected = dateStr === selectedDate;
     const events = getEventsForDate(day);
@@ -286,7 +292,7 @@ export const CalendarView = () => {
       <View style={styles.upcomingSection}>
         <Text style={styles.upcomingTitle}>🗓️ Próximos Eventos Importantes</Text>
         {academicEvents
-          .filter(e => e.startDate >= new Date().toISOString().split('T')[0])
+          .filter(e => e.startDate >= todayKey())
           .slice(0, 5)
           .map(event => (
             <View key={event.id} style={styles.upcomingEvent}>
@@ -602,14 +608,14 @@ function formatFullDate(dateStr: string): string {
     'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
     'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
   ];
-  const date = new Date(dateStr);
+  const date = parseDateKey(dateStr);
   const weekday = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'][date.getDay()];
   return `${weekday} ${day} de ${monthNames[month - 1]}`;
 }
 
 function formatDateRange(start: string, end: string): string {
-  const startDate = new Date(start);
-  const endDate = new Date(end);
+  const startDate = parseDateKey(start);
+  const endDate = parseDateKey(end);
   const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
   
   if (start === end) {

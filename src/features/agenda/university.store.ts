@@ -1,6 +1,7 @@
 /**
  * University Store - Gestión del Calendario Académico
- * Life Coach AI - Semestre 2026-1
+ * Las fechas del semestre las configura el usuario (academicCalendar.ts).
+ * Todas las fechas son claves locales 'YYYY-MM-DD' (src/shared/utils/date.ts).
  */
 
 import { create } from 'zustand';
@@ -17,7 +18,6 @@ import {
   DayOfWeek,
   BlockType,
   AlertLevel,
-  ACADEMIC_CALENDAR_2026_1,
   SUBJECT_TYPE_COLORS,
   DAYS_OF_WEEK,
   calculateWeeklyStudyHours,
@@ -29,6 +29,27 @@ import {
 } from '@/types/university.types';
 import { useScheduleStore, ScheduleBlock } from '@/store/schedule.store';
 import { useTasksStore, Task } from '@/features/tasks/tasks.store';
+import {
+  addDaysToKey,
+  dayIndexOfKey,
+  diffDaysKeys,
+  mondayOfKey,
+  toLocalDateKey,
+  todayKey,
+} from '@/shared/utils/date';
+import { dedupeIds } from '@/shared/utils/id';
+import {
+  AcademicCalendarConfig,
+  CALENDAR_EVENT_PREFIX,
+  buildAcademicEvents,
+  buildDefaultAcademicCalendar,
+  getCutPeriod,
+  getSemesterPhase,
+  isEvaluationWeekFor,
+  isLegacyFixedCalendarEvent,
+  isPreEvaluationWeekFor,
+  validateAcademicCalendar,
+} from './academicCalendar';
 
 // ============================================
 // TIPOS DEL STORE
@@ -39,10 +60,15 @@ interface UniversityState {
   subjects: Subject[];
   studyBlocks: StudyBlock[];
   academicEvents: AcademicEvent[];
+  /** Semestre configurado por el usuario (o estimado si confirmedByUser = false) */
+  academicCalendar: AcademicCalendarConfig | null;
   isInitialized: boolean;
   
   // Actions - Initialization
-  initializeAcademicCalendar2026: () => void;
+  /** Crea un semestre estimado si aún no hay ninguno */
+  ensureAcademicCalendar: () => void;
+  /** Guarda el semestre del usuario y regenera sus eventos. Devuelve false si no es válido. */
+  setAcademicCalendar: (config: AcademicCalendarConfig) => boolean;
   
   // Actions - Subjects
   addSubject: (data: SubjectFormData) => Subject;
@@ -79,68 +105,33 @@ interface UniversityState {
 // HELPER FUNCTIONS
 // ============================================
 
-/**
- * Obtiene el lunes de la semana para una fecha dada
- */
-function getWeekStart(dateStr: string): string {
-  const date = new Date(dateStr);
-  const day = date.getDay();
-  const diff = date.getDate() - day + (day === 0 ? -6 : 1);
-  const monday = new Date(date.setDate(diff));
-  return monday.toISOString().split('T')[0];
+// Fechas: claves locales 'YYYY-MM-DD'. Exportadas para las pruebas.
+
+/** Lunes de la semana de la fecha */
+export function getWeekStart(dateStr: string): string {
+  return mondayOfKey(dateStr);
 }
 
-/**
- * Obtiene todas las fechas de una semana
- */
-function getWeekDates(weekStart: string): string[] {
-  const dates: string[] = [];
-  const start = new Date(weekStart);
-  for (let i = 0; i < 6; i++) { // Lunes a Sábado
-    const date = new Date(start);
-    date.setDate(start.getDate() + i);
-    dates.push(date.toISOString().split('T')[0]);
-  }
-  return dates;
+/** Lunes a sábado de la semana que empieza en weekStart */
+export function getWeekDates(weekStart: string): string[] {
+  return Array.from({ length: 6 }, (_, i) => addDaysToKey(weekStart, i));
 }
 
-/**
- * Obtiene el día de la semana para una fecha
- */
-function getDayOfWeek(dateStr: string): DayOfWeek {
-  const date = new Date(dateStr);
-  const dayIndex = date.getDay();
-  const days: DayOfWeek[] = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
-  // Ajustar: getDay() devuelve 0 para domingo
-  if (dayIndex === 0) return 'sabado'; // No debería pasar, pero por si acaso
-  return days[dayIndex - 1];
+const WEEKDAYS: DayOfWeek[] = ['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado'];
+
+/** Día de la semana de la fecha; null el domingo (no hay clases) */
+export function getDayOfWeek(dateStr: string): DayOfWeek | null {
+  const dayIndex = dayIndexOfKey(dateStr);
+  return dayIndex === 0 ? null : WEEKDAYS[dayIndex - 1];
 }
 
-/**
- * Calcula días entre dos fechas
- */
-function daysBetween(date1: string, date2: string): number {
-  const d1 = new Date(date1);
-  const d2 = new Date(date2);
-  const diffTime = d2.getTime() - d1.getTime();
-  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+/** Días de calendario de date1 a date2 */
+export function daysBetween(date1: string, date2: string): number {
+  return diffDaysKeys(date1, date2);
 }
 
-/**
- * Fecha de hoy en formato ISO
- */
 function getToday(): string {
-  return new Date().toISOString().split('T')[0];
-}
-
-/**
- * Verifica si una fecha está entre dos fechas
- */
-function isDateInRange(date: string, start: string, end: string): boolean {
-  const d = new Date(date);
-  const s = new Date(start);
-  const e = new Date(end);
-  return d >= s && d <= e;
+  return todayKey();
 }
 
 // ============================================
@@ -151,8 +142,19 @@ const initialState = {
   subjects: [] as Subject[],
   studyBlocks: [] as StudyBlock[],
   academicEvents: [] as AcademicEvent[],
+  academicCalendar: null as AcademicCalendarConfig | null,
   isInitialized: false,
 };
+
+/** Calendario vigente; si aún no hay, el estimado para hoy (sin guardarlo) */
+const calendarOf = (state: { academicCalendar: AcademicCalendarConfig | null }) =>
+  state.academicCalendar ?? buildDefaultAcademicCalendar(todayKey());
+
+/** Sustituye los eventos generados por el calendario y conserva los del usuario */
+const mergeCalendarEvents = (events: AcademicEvent[], config: AcademicCalendarConfig) => [
+  ...events.filter(e => !e.id.startsWith(CALENDAR_EVENT_PREFIX) && !isLegacyFixedCalendarEvent(e)),
+  ...buildAcademicEvents(config),
+];
 
 // ============================================
 // STORE
@@ -167,127 +169,29 @@ export const useUniversityStore = create<UniversityState>()(
       // INITIALIZATION
       // ========================================
       
-      initializeAcademicCalendar2026: () => {
-        const { isInitialized } = get();
-        if (isInitialized) return;
-
-        const calendar = ACADEMIC_CALENDAR_2026_1;
-        const events: AcademicEvent[] = [];
-
-        // Inicio de clases
-        events.push({
-          id: generateId(),
-          title: '🎓 Inicio de Clases 2026-1',
-          startDate: calendar.semesterStart,
-          endDate: calendar.semesterStart,
-          type: 'corte',
-          cutPeriod: 'corte1',
-          color: '#4F46E5',
-          isHighPriority: false,
-          description: 'Inicio del semestre académico 2026-1',
+      ensureAcademicCalendar: () => {
+        const { academicCalendar, academicEvents } = get();
+        if (academicCalendar) {
+          if (!get().isInitialized) set({ isInitialized: true });
+          return;
+        }
+        const config = buildDefaultAcademicCalendar(getToday());
+        set({
+          academicCalendar: config,
+          academicEvents: mergeCalendarEvents(academicEvents, config),
+          isInitialized: true,
         });
+      },
 
-        // PRIMER CORTE
-        events.push({
-          id: generateId(),
-          title: '📝 Semana de Evaluaciones - Primer Corte',
-          startDate: calendar.corte1.evaluationWeek.start,
-          endDate: calendar.corte1.evaluationWeek.end,
-          type: 'evaluacion',
-          cutPeriod: 'corte1',
-          color: '#EF4444',
-          isHighPriority: true,
-          description: 'Exámenes del primer corte',
-        });
-
-        events.push({
-          id: generateId(),
-          title: '📊 Registro de Notas - Primer Corte',
-          startDate: calendar.corte1.gradeRegistration.start,
-          endDate: calendar.corte1.gradeRegistration.end,
-          type: 'registro_notas',
-          cutPeriod: 'corte1',
-          color: '#F97316',
-          isHighPriority: false,
-          description: 'Período de registro de notas primer corte',
-        });
-
-        // SEGUNDO CORTE
-        events.push({
-          id: generateId(),
-          title: '📝 Semana de Evaluaciones - Segundo Corte',
-          startDate: calendar.corte2.evaluationWeek.start,
-          endDate: calendar.corte2.evaluationWeek.end,
-          type: 'evaluacion',
-          cutPeriod: 'corte2',
-          color: '#EF4444',
-          isHighPriority: true,
-          description: 'Exámenes del segundo corte',
-        });
-
-        events.push({
-          id: generateId(),
-          title: '📊 Registro de Notas - Segundo Corte',
-          startDate: calendar.corte2.gradeRegistration.start,
-          endDate: calendar.corte2.gradeRegistration.end,
-          type: 'registro_notas',
-          cutPeriod: 'corte2',
-          color: '#F97316',
-          isHighPriority: false,
-          description: 'Período de registro de notas segundo corte',
-        });
-
-        // CANCELACIONES
-        events.push({
-          id: generateId(),
-          title: '⚠️ Cancelación de Asignaturas/Semestre',
-          startDate: calendar.cancellation.start,
-          endDate: calendar.cancellation.end,
-          type: 'cancelacion',
-          color: '#DC2626',
-          isHighPriority: true,
-          description: 'Último plazo para cancelar asignaturas o semestre',
-        });
-
-        // TERCER CORTE
-        events.push({
-          id: generateId(),
-          title: '📝 Semana de Evaluaciones - Tercer Corte',
-          startDate: calendar.corte3.evaluationWeek.start,
-          endDate: calendar.corte3.evaluationWeek.end,
-          type: 'evaluacion',
-          cutPeriod: 'corte3',
-          color: '#EF4444',
-          isHighPriority: true,
-          description: 'Exámenes finales del tercer corte',
-        });
-
-        events.push({
-          id: generateId(),
-          title: '📊 Registro de Notas - Tercer Corte',
-          startDate: calendar.corte3.gradeRegistration.start,
-          endDate: calendar.corte3.gradeRegistration.end,
-          type: 'registro_notas',
-          cutPeriod: 'corte3',
-          color: '#F97316',
-          isHighPriority: false,
-          description: 'Período de registro de notas finales',
-        });
-
-        // Fin de semestre
-        events.push({
-          id: generateId(),
-          title: '🎉 Fin del Semestre 2026-1',
-          startDate: calendar.semesterEnd,
-          endDate: calendar.semesterEnd,
-          type: 'corte',
-          cutPeriod: 'corte3',
-          color: '#10B981',
-          isHighPriority: false,
-          description: 'Finalización del semestre académico',
-        });
-
-        set({ academicEvents: events, isInitialized: true });
+      setAcademicCalendar: (config) => {
+        if (Object.keys(validateAcademicCalendar(config)).length > 0) return false;
+        const saved = { ...config, name: config.name.trim(), confirmedByUser: true };
+        set(state => ({
+          academicCalendar: saved,
+          academicEvents: mergeCalendarEvents(state.academicEvents, saved),
+          isInitialized: true,
+        }));
+        return true;
       },
 
       // ========================================
@@ -490,7 +394,7 @@ export const useUniversityStore = create<UniversityState>()(
         for (const task of allTasks) {
           if (task.scheduledTimestamp) {
             const taskDate = new Date(task.scheduledTimestamp);
-            const dateStr = taskDate.toISOString().split('T')[0];
+            const dateStr = toLocalDateKey(taskDate);
             
             if (weekDates.includes(dateStr)) {
               const startMinutes = taskDate.getHours() * 60 + taskDate.getMinutes();
@@ -594,7 +498,7 @@ export const useUniversityStore = create<UniversityState>()(
               const newBlock: StudyBlock = {
                 id: generateId(),
                 subjectId: subject.id,
-                day: getDayOfWeek(date),
+                day: getDayOfWeek(date) as DayOfWeek, // weekDates va de lunes a sábado
                 date,
                 startTime: slot.start,
                 endTime,
@@ -694,9 +598,7 @@ export const useUniversityStore = create<UniversityState>()(
       getUpcomingAcademicEvents: (days) => {
         const { academicEvents } = get();
         const today = getToday();
-        const futureDate = new Date(today);
-        futureDate.setDate(futureDate.getDate() + days);
-        const futureDateStr = futureDate.toISOString().split('T')[0];
+        const futureDateStr = addDaysToKey(today, days);
 
         return academicEvents
           .filter(event => event.startDate >= today && event.startDate <= futureDateStr)
@@ -715,55 +617,11 @@ export const useUniversityStore = create<UniversityState>()(
         return daysBetween(today, nextEvaluation.startDate);
       },
 
-      getCutPeriodForDate: (date) => {
-        const calendar = ACADEMIC_CALENDAR_2026_1;
+      getCutPeriodForDate: (date) => getCutPeriod(calendarOf(get()), date),
 
-        if (isDateInRange(date, calendar.corte1.start, calendar.corte1.end)) {
-          return 'corte1';
-        }
-        if (isDateInRange(date, calendar.corte2.start, calendar.corte2.end)) {
-          return 'corte2';
-        }
-        if (isDateInRange(date, calendar.corte3.start, calendar.corte3.end)) {
-          return 'corte3';
-        }
-        
-        // Default al corte más cercano
-        const d = new Date(date);
-        const corte2Start = new Date(calendar.corte2.start);
-        const corte3Start = new Date(calendar.corte3.start);
+      isEvaluationWeek: (date) => isEvaluationWeekFor(calendarOf(get()), date),
 
-        if (d < corte2Start) return 'corte1';
-        if (d < corte3Start) return 'corte2';
-        return 'corte3';
-      },
-
-      isEvaluationWeek: (date) => {
-        const calendar = ACADEMIC_CALENDAR_2026_1;
-        const weekStart = getWeekStart(date);
-        
-        return (
-          isDateInRange(weekStart, calendar.corte1.evaluationWeek.start, calendar.corte1.evaluationWeek.end) ||
-          isDateInRange(weekStart, calendar.corte2.evaluationWeek.start, calendar.corte2.evaluationWeek.end) ||
-          isDateInRange(weekStart, calendar.corte3.evaluationWeek.start, calendar.corte3.evaluationWeek.end)
-        );
-      },
-
-      isPreEvaluationWeek: (date) => {
-        const calendar = ACADEMIC_CALENDAR_2026_1;
-        const weekStart = getWeekStart(date);
-        
-        // Semana anterior a cada semana de evaluación
-        const preEvalWeeks = [
-          { start: '2026-04-06', end: '2026-04-11' }, // Semana antes de corte 1
-          { start: '2026-05-11', end: '2026-05-16' }, // Semana antes de corte 2
-          { start: '2026-06-15', end: '2026-06-20' }, // Semana antes de corte 3
-        ];
-
-        return preEvalWeeks.some(week => 
-          isDateInRange(weekStart, week.start, week.end)
-        );
-      },
+      isPreEvaluationWeek: (date) => isPreEvaluationWeekFor(calendarOf(get()), date),
 
       // ========================================
       // SUMMARIES
@@ -772,9 +630,12 @@ export const useUniversityStore = create<UniversityState>()(
       getWeeklySummary: (weekStart) => {
         const { subjects, studyBlocks, isEvaluationWeek, isPreEvaluationWeek, getCutPeriodForDate } = get();
         
-        const weekEnd = new Date(weekStart);
-        weekEnd.setDate(weekEnd.getDate() + 5);
-        const weekEndStr = weekEnd.toISOString().split('T')[0];
+        const weekEndStr = addDaysToKey(weekStart, 5);
+        const calendar = calendarOf(get());
+        // La semana cuenta como del semestre si algún día cae dentro
+        const inSemester =
+          getSemesterPhase(calendar, weekEndStr) !== 'antes' &&
+          getSemesterPhase(calendar, weekStart) !== 'despues';
 
         const isEvalWeek = isEvaluationWeek(weekStart);
         const isPreEvalWeek = isPreEvaluationWeek(weekStart);
@@ -825,6 +686,7 @@ export const useUniversityStore = create<UniversityState>()(
         return {
           weekStart,
           weekEnd: weekEndStr,
+          inSemester,
           isEvaluationWeek: isEvalWeek,
           isPreEvaluationWeek: isPreEvalWeek,
           cutPeriod,
@@ -843,15 +705,15 @@ export const useUniversityStore = create<UniversityState>()(
         const today = getToday();
         const dayOfWeek = getDayOfWeek(today);
 
-        // Obtener clases de hoy
+        // Obtener clases de hoy (el domingo no hay)
         const classBlocks: StudyBlock[] = [];
-        for (const subject of subjects) {
+        for (const subject of dayOfWeek ? subjects : []) {
           for (const session of subject.classSessions) {
             if (session.day === dayOfWeek) {
               classBlocks.push({
                 id: `class-${subject.id}-${session.id}`,
                 subjectId: subject.id,
-                day: dayOfWeek,
+                day: session.day,
                 date: today,
                 startTime: session.startTime,
                 endTime: session.endTime,
@@ -885,10 +747,29 @@ export const useUniversityStore = create<UniversityState>()(
     {
       name: 'university-storage',
       storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      // v0 → v1: se quita el calendario fijo 2026-1 (se crea uno configurable)
+      // y se reasignan IDs repetidos del esquema anterior.
+      migrate: (persisted, version) => {
+        const state = (persisted ?? {}) as Partial<typeof initialState>;
+        if (version < 1) {
+          const events = (state.academicEvents ?? []).filter(e => !isLegacyFixedCalendarEvent(e));
+          return {
+            ...state,
+            subjects: dedupeIds(state.subjects ?? []).items,
+            studyBlocks: dedupeIds(state.studyBlocks ?? []).items,
+            academicEvents: dedupeIds(events).items,
+            academicCalendar: null,
+            isInitialized: false,
+          };
+        }
+        return state;
+      },
       partialize: (state) => ({
         subjects: state.subjects,
         studyBlocks: state.studyBlocks,
         academicEvents: state.academicEvents,
+        academicCalendar: state.academicCalendar,
         isInitialized: state.isInitialized,
       }),
     }
@@ -913,8 +794,7 @@ export const selectIsInitialized = (state: UniversityState) => state.isInitializ
  */
 export function useCurrentWeekSummary(): WeeklyStudySummary {
   const getWeeklySummary = useUniversityStore(state => state.getWeeklySummary);
-  const today = new Date().toISOString().split('T')[0];
-  const weekStart = getWeekStart(today);
+  const weekStart = getWeekStart(todayKey());
   return getWeeklySummary(weekStart);
 }
 

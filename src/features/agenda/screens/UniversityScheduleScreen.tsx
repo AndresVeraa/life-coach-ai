@@ -1,5 +1,5 @@
 /**
- * UniversityScheduleScreen - Calendario Académico 2026-1
+ * UniversityScheduleScreen - Calendario académico (semestre configurable)
  * Life Coach AI
  * 
  * Diseño: Dark Luxury Wellness
@@ -18,6 +18,8 @@ import { WeeklyView } from '../components/WeeklyView';
 import { CalendarView } from '../components/CalendarView';
 import { SubjectsView } from '../components/SubjectsView';
 import { AddSubjectModal } from '../components/AddSubjectModal';
+import { AcademicCalendarModal } from '../components/AcademicCalendarModal';
+import { CUT_LABELS } from '../academicCalendar';
 import { makeUniversidadTheme, type UniversidadTheme } from '../constants/theme';
 import type { Subject } from '@/types/university.types';
 import { useTheme } from '@/theme/ThemeContext';
@@ -39,19 +41,21 @@ export const UniversityScheduleScreen = () => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
   
-  const initializeAcademicCalendar2026 = useUniversityStore(state => state.initializeAcademicCalendar2026);
+  const ensureAcademicCalendar = useUniversityStore(state => state.ensureAcademicCalendar);
   const subjects = useUniversityStore(state => state.subjects);
   const isInitialized = useUniversityStore(state => state.isInitialized);
+  const academicCalendar = useUniversityStore(state => state.academicCalendar);
+  const [showCalendarModal, setShowCalendarModal] = useState(false);
   
   const weeklySummary = useCurrentWeekSummary();
   const daysUntilNextEval = useDaysUntilNextEvaluation();
 
   // Inicializar calendario académico
   useEffect(() => {
-    if (!isInitialized) {
-      initializeAcademicCalendar2026();
+    if (!isInitialized || !academicCalendar) {
+      ensureAcademicCalendar();
     }
-  }, [isInitialized, initializeAcademicCalendar2026]);
+  }, [isInitialized, academicCalendar, ensureAcademicCalendar]);
 
   // Calcular estadísticas
   const stats = useMemo(() => {
@@ -78,7 +82,7 @@ export const UniversityScheduleScreen = () => {
           <View style={styles.alertContent}>
             <Text style={styles.alertTitle}>¡Semana de Evaluaciones!</Text>
             <Text style={styles.alertSubtitle}>
-              {weeklySummary.cutPeriod === 'corte1' ? 'Primer' : weeklySummary.cutPeriod === 'corte2' ? 'Segundo' : 'Tercer'} Corte • x1.5 horas de estudio
+              {CUT_LABELS[weeklySummary.cutPeriod]} • x1.5 horas de estudio
             </Text>
           </View>
         </View>
@@ -150,12 +154,20 @@ export const UniversityScheduleScreen = () => {
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.bg.surface1, borderBottomColor: colors.border.subtle }]}>
         <View style={styles.headerTop}>
-          <View style={styles.headerTitleContainer}>
+          <TouchableOpacity
+            style={[styles.headerTitleContainer, { flex: 1, minHeight: 44 }]}
+            onPress={() => setShowCalendarModal(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Semestre ${academicCalendar?.name ?? ''}. Editar fechas del semestre`}
+          >
             <Text style={styles.headerEmoji}>🎓</Text>
-            <View>
-              <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Semestre 2026-1</Text>
+            <View style={{ flexShrink: 1 }}>
+              <Text style={[styles.headerTitle, { color: colors.text.primary }]} numberOfLines={1}>
+                Semestre {academicCalendar?.name ?? ''}
+              </Text>
+              <Text style={{ fontSize: 12, fontWeight: '600', color: colors.brand.primary }}>Editar fechas ›</Text>
             </View>
-          </View>
+          </TouchableOpacity>
           
           {/* FAB Button */}
           <TouchableOpacity
@@ -172,6 +184,26 @@ export const UniversityScheduleScreen = () => {
             </View>
           </TouchableOpacity>
         </View>
+
+        {/* Semestre estimado: pedir las fechas reales */}
+        {academicCalendar && !academicCalendar.confirmedByUser && (
+          <TouchableOpacity
+            onPress={() => setShowCalendarModal(true)}
+            style={[styles.alertCard, { backgroundColor: colors.warning.soft, borderColor: colors.warning.DEFAULT }]}
+            accessibilityRole="button"
+            accessibilityLabel="Fechas estimadas. Configura las fechas de tu semestre"
+          >
+            <View style={styles.alertIconContainer}>
+              <Text style={styles.alertIcon}>🗓️</Text>
+            </View>
+            <View style={styles.alertContent}>
+              <Text style={[styles.alertTitle, { color: colors.warning.text }]}>Fechas estimadas</Text>
+              <Text style={[styles.alertSubtitle, { color: colors.warning.text }]}>
+                Toca para poner las fechas de tu semestre y tus cortes
+              </Text>
+            </View>
+          </TouchableOpacity>
+        )}
 
         {/* Alertas de evaluación */}
         {renderAlertHeader()}
@@ -228,6 +260,7 @@ export const UniversityScheduleScreen = () => {
       </View>
 
       {/* Modal de agregar/editar materia */}
+      <AcademicCalendarModal visible={showCalendarModal} onClose={() => setShowCalendarModal(false)} />
       <AddSubjectModal
         visible={showAddModal}
         onClose={() => {
