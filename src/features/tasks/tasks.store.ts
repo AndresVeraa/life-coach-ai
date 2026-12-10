@@ -170,6 +170,8 @@ interface TasksState {
   addTask: (taskData: AddTaskInput) => string;
   updateTask: (id: string, data: Partial<Omit<Task, 'id' | 'createdAt'>>) => void;
   toggleTask: (id: string) => void;
+  /** Marca o desmarca una rutina como hecha en un día (por defecto hoy), sin depender de `completed` */
+  setRoutineDone: (id: string, done: boolean, dateKey?: DateKey) => void;
   removeTask: (id: string) => void;
   scheduleTask: (id: string, timestamp: number) => void;
   unscheduleTask: (id: string) => void;
@@ -261,6 +263,23 @@ export const useTasksStore = create<TasksState>()(
         } else if (task?.reminderTime) {
           scheduleReminderForTask(task).catch(() => {});
         }
+      },
+
+      setRoutineDone: (id, done, dateKey = todayKey()) => {
+        const task = get().tasks.find((t) => t.id === id);
+        if (!task || !isRoutine(task)) return;
+        const isToday = dateKey === todayKey();
+        set((state) => ({
+          tasks: state.tasks.map((t) => {
+            if (t.id !== id) return t;
+            const completions = setCompletion(t.completions, dateKey, done);
+            if (!isToday) return { ...t, completions };
+            return { ...t, completions, completed: done, lastCompletedDate: done ? Date.now() : undefined };
+          }),
+        }));
+        if (!isToday) return;
+        if (done) cancelTaskReminder(id).catch(() => {});
+        else if (task.reminderTime) scheduleReminderForTask({ ...task, completed: false }).catch(() => {});
       },
 
       removeTask: (id) => {

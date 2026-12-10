@@ -469,7 +469,7 @@ export default function Home() {
         setStepSheet({ visible: true, stepId: item.id });
         break;
       case 'routine':
-        navigation.navigate('HabitosTab');
+        navigation.navigate('MetasTab', { segment: 'rutinas' });
         break;
     }
   };
@@ -922,7 +922,7 @@ export default function Home() {
         onClose={() => setAddSheetVisible(false)}
         onCustomRoutine={() => {
           setAddSheetVisible(false);
-          navigation.navigate('HabitosTab');
+          navigation.navigate('MetasTab', { segment: 'rutinas', create: true });
         }}
       />
       <StepSheet

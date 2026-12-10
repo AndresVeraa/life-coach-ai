@@ -9,6 +9,7 @@ export type { SegmentOption, SegmentedControlProps } from './SegmentedControl';
 export { BottomSheet } from './BottomSheet';
 export type { BottomSheetProps } from './BottomSheet';
 export { ScreenHeader } from './ScreenHeader';
+export { AppHeader } from './AppHeader';
 export { StateView } from './StateView';
 export { AREA_ICONS, CONCEPT_ICONS, UI_ICONS } from './icons';
 export type { IconName } from './icons';

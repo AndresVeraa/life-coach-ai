@@ -47,7 +47,7 @@ export function SegmentedControl<T extends string>({
             accessibilityLabel={o.accessibilityLabel ?? o.label}
             style={{
               flex: 1,
-              minHeight: 44,
+              minHeight: 48,
               borderRadius: radius.md,
               alignItems: 'center',
               justifyContent: 'center',

@@ -39,4 +39,6 @@ export type RootStackParamList = {
   Root: undefined;
   UniversitySchedule: undefined;
   Focus: FocusTarget;
+  /** Detalle de una meta (pestaña Metas) */
+  GoalDetail: { goalId: string };
 };

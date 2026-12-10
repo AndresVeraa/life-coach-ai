@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme/ThemeContext';
 
 import Home from '../screens/index';
-import Tasks from '../screens/tasks';
 import Health from '../screens/health';
 import Coach from '../screens/coach';
 import Audit from '../screens/audit';
@@ -17,6 +16,8 @@ import { UniversityScheduleScreen } from '../features/agenda/screens/UniversityS
 import { ProfileScreen } from '../features/auth/screens/ProfileScreen';
 import { YoScreen, YoStackParamList } from '../features/profile/YoScreen';
 import { FocusScreen } from '../features/focus/FocusScreen';
+import { GoalsScreen } from '../features/goals/GoalsScreen';
+import { GoalDetailScreen } from '../features/goals/GoalDetailScreen';
 import type { RootStackParamList } from '../features/focus/focus.types';
 import { startLooseTaskMigration } from '../features/goals/looseTaskMigration';
 
@@ -29,7 +30,7 @@ type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 // ── Pestañas (spec UX 4: 4 fijas, 80 px cada una a 320 px) ──
 const TAB_ITEMS: Record<string, { label: string; icon: IoniconName; iconActive: IoniconName; a11y: string }> = {
   HoyTab: { label: 'Hoy', icon: 'today-outline', iconActive: 'today', a11y: 'Hoy, tu agenda del día' },
-  HabitosTab: { label: 'Hábitos', icon: 'leaf-outline', iconActive: 'leaf', a11y: 'Hábitos' },
+  MetasTab: { label: 'Metas', icon: 'flag-outline', iconActive: 'flag', a11y: 'Metas y rutinas' },
   CoachTab: { label: 'Coach', icon: 'chatbubble-ellipses-outline', iconActive: 'chatbubble-ellipses', a11y: 'Coach IA' },
   YoTab: { label: 'Yo', icon: 'person-circle-outline', iconActive: 'person-circle', a11y: 'Yo: perfil, salud y ajustes' },
 };
@@ -130,7 +131,7 @@ function TabNavigator() {
   return (
     <Tab.Navigator tabBar={(props) => <FixedTabBar {...props} />} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="HoyTab" component={Home} />
-      <Tab.Screen name="HabitosTab" component={Tasks} />
+      <Tab.Screen name="MetasTab" component={GoalsScreen} />
       <Tab.Screen name="CoachTab" component={Coach} />
       <Tab.Screen name="YoTab" component={YoNavigator} />
     </Tab.Navigator>
@@ -171,6 +172,7 @@ export default function AppNavigator() {
           component={UniversityScheduleScreen}
           options={{ ...headerOptions, title: 'Universidad' }}
         />
+        <Stack.Screen name="GoalDetail" component={GoalDetailScreen} options={{ ...headerOptions, title: 'Meta' }} />
         {/* Modo Atención Plena: pantalla completa, sin pestañas */}
         <Stack.Screen
           name="Focus"
